@@ -40,4 +40,4 @@
 - [x] Consultar o status da porta no Zabbix e destacar quedas em vermelho.
 - [x] Validar animação, quedas, recuperação e ausência de monitoramento.
 - [x] Atualizar animação da porta ativa durante carregamento do mapa.
-- [x] Listar switches e IDs dos itens operacionais no Zabbix.
+- [x] Listar switches e IDs dos itens operacionais no Zabbix.- [x] Ligar Pinhões–Uauá aos alarmes SPVL confirmados (141497/141473) e Pinhões–Juazeiro ao SPVL 141477; conferido na VM: só Pinhões–Uauá ficou vermelho.
