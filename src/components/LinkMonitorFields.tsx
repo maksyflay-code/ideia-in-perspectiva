@@ -28,19 +28,26 @@ export default function LinkMonitorFields({ link }: { link: Link | null }) {
   return <div className="space-y-3">
     <label htmlFor="link-monitor" className="block text-xs text-muted-foreground">Monitoramento</label>
     <select id="link-monitor" name="monitor_kind" className={input} value={kind} onChange={(e) => {
-      setKind(e.target.value === "padtec_loss" ? "padtec_loss" : "interface");
+      const next = e.target.value === "padtec_loss" || e.target.value === "padtec_spvl" ? e.target.value : "interface";
+      setKind(next);
       setItemId(""); setDownValue(""); setConfirmed(false);
     }}>
       <option value="interface">Porta de switch / ECI · ifOperStatus</option>
       <option value="padtec_loss">Padtec · perda de sinal óptico da Line</option>
+      <option value="padtec_spvl">Padtec · canal de supervisão (SPVL)</option>
     </select>
     <label className="block text-xs text-muted-foreground" htmlFor="link-host">Host Zabbix</label>
-    <input key={kind} id="link-host" name="zh" className={input} readOnly={kind === "padtec_loss"}
-      defaultValue={kind === "padtec_loss" ? PADTEC_MONITOR_HOST : link?.zabbix_host ?? ""} placeholder="Ex: sw-serrinha" />
+    <input key={kind} id="link-host" name="zh" className={input} readOnly={kind === "padtec_loss" || kind === "padtec_spvl"}
+      defaultValue={kind === "padtec_loss" || kind === "padtec_spvl" ? PADTEC_MONITOR_HOST : link?.zabbix_host ?? ""} placeholder="Ex: sw-serrinha" />
     {kind === "interface" ? <>
       <label className="block text-xs text-muted-foreground" htmlFor="link-item">Item ID · estado operacional (ifOperStatus)</label>
       <input id="link-item" name="zi" inputMode="numeric" pattern="[0-9]*" className={input} value={itemId}
         onChange={(e) => setItemId(e.target.value)} placeholder="ID do item da porta deste enlace" />
+    </> : kind === "padtec_spvl" ? <>
+      <label className="block text-xs text-muted-foreground" htmlFor="link-spvl-item">IDs do alarme "SFP down alarm" · um por ponta, separados por vírgula</label>
+      <input id="link-spvl-item" name="zi" className={input} value={itemId}
+        onChange={(e) => setItemId(e.target.value)} placeholder="Ex: 141497,141473" />
+      <p className="text-xs text-muted-foreground">Qualquer ponta em alarme nos últimos 5 minutos deixa a linha vermelha.</p>
     </> : <>
       <Button type="button" variant="outline" size="sm" disabled={busy} onClick={load}>
         <RefreshCw className={busy ? "animate-spin motion-reduce:animate-none" : ""} />

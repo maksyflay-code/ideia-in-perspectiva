@@ -370,7 +370,7 @@ function LinksTab({ net, onChange }: { net: Network; onChange: () => void }) {
           distance_km: Number(String(f.get("km")).replace(",", ".")),
           zabbix_host: String(f.get("zh") ?? ""),
           zabbix_item: String(f.get("zi") ?? ""),
-          monitor_kind: f.get("monitor_kind") === "padtec_loss" ? "padtec_loss" : edit?.monitor_kind === "padtec_spvl" && String(f.get("zi") ?? "") === edit.zabbix_item ? "padtec_spvl" : String(f.get("zi") ?? "").includes(",") ? "interface_group" : "interface",
+          monitor_kind: f.get("monitor_kind") === "padtec_loss" ? "padtec_loss" : f.get("monitor_kind") === "padtec_spvl" ? "padtec_spvl" : String(f.get("zi") ?? "").includes(",") ? "interface_group" : "interface",
           optical_down_value: f.get("optical_down_value") === "1" ? "1" : f.get("optical_down_value") === "0" ? "0" : "",
         },
       }),
@@ -406,7 +406,7 @@ function LinksTab({ net, onChange }: { net: Network; onChange: () => void }) {
               <tr key={l.id}>
                 <td className={`${td} font-mono`}>{name(l.from_pop)} ↔ {name(l.to_pop)}</td>
                 <td className={td}>{l.distance_km}</td>
-                <td className={`${td} text-xs text-muted-foreground`}>{l.zabbix_host || "—"}{l.monitor_kind === "padtec_loss" && <div>Loss · ID {l.zabbix_item}</div>}</td>
+                <td className={`${td} text-xs text-muted-foreground`}>{l.zabbix_host || "—"}{l.monitor_kind === "padtec_loss" && <div>Loss · ID {l.zabbix_item}</div>}{l.monitor_kind === "padtec_spvl" && <div>Supervisão (SPVL) · ID {l.zabbix_item}</div>}</td>
                 <td className={`${td} space-x-3 text-right`}>
                   <button className="text-xs text-primary hover:underline" onClick={() => setEdit(l)}>Editar</button>
                   <Del kind="links" id={l.id} onChange={onChange} />

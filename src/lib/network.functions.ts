@@ -112,6 +112,14 @@ export const saveLink = createServerFn({ method: "POST" })
       if (!source || !target || ![source.name, target.name].includes(zs.padtecSlug(zs.padtecSite(selected.name) ?? "")))
         throw new Error("O alarme selecionado não pertence a nenhum dos equipamentos desta ligação");
     }
+    if (data.monitor_kind === "padtec_spvl") {
+      const { PADTEC_MONITOR_HOST } = await import("./optical-status");
+      const ids = data.zabbix_item.split(",").map((x) => x.trim()).filter(Boolean);
+      if (data.zabbix_host !== PADTEC_MONITOR_HOST || !ids.length || !ids.every((x) => /^\d+$/.test(x)))
+        throw new Error("Canal de supervisão exige o host Padtec e IDs numéricos separados por vírgula");
+      const endpoints = [data.from_pop, data.to_pop].map((id) => d.prepare("SELECT name FROM pops WHERE id=?").get(id) as { name: string } | undefined);
+      if (!endpoints.every((p) => p?.name.startsWith("padtec-"))) throw new Error("Canal de supervisão exige dois equipamentos Padtec");
+    }
     if (data.id)
       d.prepare(
         "UPDATE links SET from_pop=?, to_pop=?, distance_km=?, zabbix_host=?, zabbix_item=?, monitor_kind=?, optical_down_value=? WHERE id=?",
