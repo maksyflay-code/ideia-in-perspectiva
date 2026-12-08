@@ -8,6 +8,8 @@ export type Link = {
   zabbix_item: string;
   monitor_kind?: "interface" | "padtec_loss" | "olp_power" | "interface_group" | "padtec_spvl";
   optical_down_value?: string;
+  /** Free text shown in popups, e.g. who repairs this route. */
+  notes?: string;
 };
 export type Channel = {
   id: number;

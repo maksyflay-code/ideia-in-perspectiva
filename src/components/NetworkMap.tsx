@@ -35,6 +35,15 @@ function lineFeatures(path: number[], positions: Map<number, [number, number]>) 
 function buildData(net: Network, channelId: number | null, z?: ZabbixStatus, m?: maplibregl.Map) {
   const positions = displayPositions(net.pops, m);
   const byId = new Map(net.pops.map((p) => [p.id, p]));
+  // Parallel links between the same pair (e.g. two protected routes) get side offsets so both stay visible.
+  const pairKey = (l: Network["links"][number]) => [l.from_pop, l.to_pop].sort((a, b) => a - b).join("-");
+  const pairs = new Map<string, number[]>();
+  for (const l of net.links) pairs.set(pairKey(l), [...(pairs.get(pairKey(l)) ?? []), l.id]);
+  const offsetOf = (l: Network["links"][number]) => {
+    const ids = pairs.get(pairKey(l)) ?? [l.id];
+    const sign = l.from_pop < l.to_pop ? 1 : -1;
+    return ids.length > 1 ? sign * (ids.indexOf(l.id) - (ids.length - 1) / 2) * 7 : 0;
+  };
   const links = {
     type: "FeatureCollection" as const,
     features: net.links
@@ -45,7 +54,7 @@ function buildData(net: Network, channelId: number | null, z?: ZabbixStatus, m?:
         const state = linkVisualState(l, z, { from, to });
         return [{
         type: "Feature" as const,
-         properties: { id: l.id, km: l.distance_km, state, dwdm: isDwdmLink(from, to), flowing: state === "up" || state === "unmonitored" },
+         properties: { id: l.id, km: l.distance_km, state, dwdm: isDwdmLink(from, to), flowing: state === "up" || state === "unmonitored", offset: offsetOf(l) },
         geometry: {
           type: "LineString" as const,
           coordinates: [
@@ -243,16 +252,16 @@ export default function NetworkMap({
       m.addSource("pops", { type: "geojson", data: d.pops });
       m.addSource("sw-pulses", { type: "geojson", data: { type: "FeatureCollection", features: [] } });
       m.addSource("dwdm-bolts", { type: "geojson", data: { type: "FeatureCollection", features: [] } });
-      m.addLayer({ id: "links", type: "line", source: "links", paint: { "line-color": ["match", ["get", "state"], "up", online, "down", down, neutral], "line-width": 4, "line-opacity": 0.8 } });
+      m.addLayer({ id: "links", type: "line", source: "links", paint: { "line-offset": ["get", "offset"], "line-color": ["match", ["get", "state"], "up", online, "down", down, neutral], "line-width": 4, "line-opacity": 0.8 } });
       m.addLayer({ id: "secondary", type: "line", source: "secondary", paint: { "line-color": standby, "line-width": 4, "line-dasharray": [2, 2] } });
       m.addLayer({ id: "primary", type: "line", source: "primary", paint: { "line-color": signal, "line-width": 4 } });
-      m.addLayer({ id: "link-flow", type: "line", source: "links", filter: ["all", ["==", ["get", "flowing"], true], ["==", ["get", "dwdm"], true]], paint: { "line-color": ["match", ["get", "state"], "up", online, signal], "line-width": 4, "line-dasharray": [1, 3] } });
-      m.addLayer({ id: "dwdm-lines", type: "line", source: "links", filter: ["==", ["get", "dwdm"], true], paint: { "line-color": ["case", ["==", ["get", "state"], "unknown"], neutral, fiber], "line-width": 4, "line-opacity": 0.85 } });
+      m.addLayer({ id: "link-flow", type: "line", source: "links", filter: ["all", ["==", ["get", "flowing"], true], ["==", ["get", "dwdm"], true]], paint: { "line-offset": ["get", "offset"], "line-color": ["match", ["get", "state"], "up", online, signal], "line-width": 4, "line-dasharray": [1, 3] } });
+      m.addLayer({ id: "dwdm-lines", type: "line", source: "links", filter: ["==", ["get", "dwdm"], true], paint: { "line-offset": ["get", "offset"], "line-color": ["case", ["==", ["get", "state"], "unknown"], neutral, fiber], "line-width": 4, "line-opacity": 0.85 } });
       m.addLayer({ id: "sw-pulse-glow", type: "circle", source: "sw-pulses", filter: ["==", ["get", "tail"], 0], paint: { "circle-color": ["case", ["get", "up"], online, signal], "circle-radius": 8, "circle-blur": 1, "circle-opacity": 0.75 } });
       m.addLayer({ id: "sw-pulse-core", type: "circle", source: "sw-pulses", paint: { "circle-color": ["case", ["get", "up"], online, signal], "circle-radius": ["-", 3, ["*", 0.5, ["get", "tail"]]], "circle-stroke-color": ["case", ["get", "up"], online, signal], "circle-stroke-width": ["case", ["==", ["get", "tail"], 0], 1, 0], "circle-opacity": ["-", 1, ["*", 0.18, ["get", "tail"]]] } });
       if (ctx) m.addLayer({ id: "dwdm-bolts", type: "symbol", source: "dwdm-bolts", layout: { "icon-image": "fiber-bolt", "icon-allow-overlap": true, "icon-ignore-placement": true } });
-      m.addLayer({ id: "link-suspect", type: "line", source: "links", filter: ["in", ["get", "state"], ["literal", ["suspect", "degraded"]]], paint: { "line-color": standby, "line-width": 4 } });
-      m.addLayer({ id: "link-down", type: "line", source: "links", filter: ["==", ["get", "state"], "down"], paint: { "line-color": down, "line-width": 4 } });
+      m.addLayer({ id: "link-suspect", type: "line", source: "links", filter: ["in", ["get", "state"], ["literal", ["suspect", "degraded"]]], paint: { "line-offset": ["get", "offset"], "line-color": standby, "line-width": 4 } });
+      m.addLayer({ id: "link-down", type: "line", source: "links", filter: ["==", ["get", "state"], "down"], paint: { "line-offset": ["get", "offset"], "line-color": down, "line-width": 4 } });
       m.addLayer({ id: "ping-alert", type: "circle", source: "pops", filter: ["==", ["get", "ping"], true], paint: { "circle-radius": 14, "circle-color": down, "circle-opacity": 0.5 } });
       m.addLayer({ id: "pops", type: "circle", source: "pops", paint: { "circle-radius": 7, "circle-color": ["match", ["get", "state"], "ok", online, "warn", standby, "down", down, "unknown", neutral, signal], "circle-stroke-color": outline, "circle-stroke-width": 3 } });
       m.addLayer({
@@ -277,7 +286,7 @@ export default function NetworkMap({
         const labels = { up: link.monitor_kind === "padtec_loss" ? "Line sem alarme de perda de sinal" : link.monitor_kind === "padtec_spvl" ? "Canal de supervisão ativo" : "Porta ativa", down: "Ligação caída", unknown: "Estado indisponível", unmonitored: "Ligação cadastrada · sem monitoramento", suspect: "Alarme nas duas pontas · falha do trecho não confirmada", degraded: "Uma rota da proteção caída · tráfego pela outra" };
         const message = current.zabbix?.byLink?.[String(id)]?.message;
         new maplibregl.Popup({ offset: 12 }).setLngLat(e.lngLat)
-          .setHTML(`<strong>${escapeHtml(from)} ↔ ${escapeHtml(to)}</strong><br/>${link.distance_km} km<br/>${labels[state]}${message && message !== labels[state] ? `<br/>${escapeHtml(message)}` : ""}`).addTo(m);
+          .setHTML(`<strong>${escapeHtml(from)} ↔ ${escapeHtml(to)}</strong><br/>${link.distance_km} km<br/>${labels[state]}${message && message !== labels[state] ? `<br/>${escapeHtml(message)}` : ""}${link.notes?.trim() ? `<br/><strong>${escapeHtml(link.notes.trim())}</strong>` : ""}`).addTo(m);
       };
       m.on("click", "links", showLink);
       m.on("mouseenter", "links", () => (m.getCanvas().style.cursor = "pointer"));
@@ -293,7 +302,9 @@ export default function NetworkMap({
           const status = current.zabbix?.enabled ? current.zabbix.byName[p.name] : undefined;
           const state = current.zabbix?.enabled ? (status?.state ?? "unknown") : "none";
           const extra = (label[state] ? `<br/><em>${label[state]}</em>` : "") + (status?.problems.slice(0, 5) ?? []).map((x) => `<br/>• ${escapeHtml(x.name)}`).join("");
-          return `<section class="map-equipment"><strong>${escapeHtml(p.name)}</strong><br/><span class="map-equipment-city">${escapeHtml(p.city)}</span>${extra}</section>`;
+          const repairs = current.network.links.filter((l) => (l.from_pop === p.id || l.to_pop === p.id) && l.notes?.trim())
+            .map((l) => { const st = linkVisualState(l, current.zabbix, { from: current.network.pops.find((x) => x.id === l.from_pop), to: current.network.pops.find((x) => x.id === l.to_pop) }); return `<br/>${st === "down" ? "⚠ " : ""}${escapeHtml(l.notes!.trim())}${st === "down" ? " · rota caída" : ""}`; }).join("");
+          return `<section class="map-equipment"><strong>${escapeHtml(p.name)}</strong><br/><span class="map-equipment-city">${escapeHtml(p.city)}</span>${extra}${repairs}</section>`;
         }).join("");
         const coords = (f.geometry as { coordinates: number[] }).coordinates as [number, number];
         new maplibregl.Popup({ offset: 12 })

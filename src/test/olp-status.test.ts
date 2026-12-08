@@ -9,5 +9,7 @@ describe("Proteção óptica Globenet × BR Digital", () => {
   it("só a Line 1 sem luz fica vermelha", () => expect(s("-40", "-8")).toBe("down"));
   it("duas rotas sem luz fica vermelha", () => expect(s("-40", "-40")).toBe("down"));
   it("leitura de outro host é desconhecida", () => expect(olpStatus([it_("-40"), it_("-10"), it_("-40"), it_("-9")], "outro", now).state).toBe("unknown"));
-  it("exige quatro itens", () => expect(olpItemIds("1,2,3")).toBeNull());
+  it("rota única sem luz fica vermelha", () => expect(olpStatus([it_("-40"), it_("-10")], "dci-datacom-brdigital", now).state).toBe("down"));
+  it("rota única com luz fica verde", () => expect(olpStatus([it_("-8"), it_("-10")], "dci-datacom-brdigital", now).state).toBe("up"));
+  it("exige pares de itens", () => expect(olpItemIds("1,2,3")).toBeNull());
 });

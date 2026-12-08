@@ -53,3 +53,4 @@ use the editor.
 - Alarm-to-segment advice is a local pure lookup, never an external AI call.
 - Padtec spans without Line Loss may use padtec_spvl (SPVL SFP-down item IDs, 1=alarm).
 - Parks replaced by Padtec; no Admin Parks import.
+- Parallel links between the same POP pair render with per-link line offsets; an OLP link with two item ids (input,threshold) monitors one protected route, and links.notes (e.g. repair provider) shows in link and endpoint popups.

@@ -1,10 +1,10 @@
 import type { InterfaceItem, LinkStatus } from "./link-status";
 
 export const OLP_KIND = "olp_power" as const;
-/** zabbix_item holds four item ids: input L1, threshold L1, input L2, threshold L2 (same host). */
+/** zabbix_item holds input,threshold pairs: four ids for both routes, or two ids for one route drawn as its own line. */
 export function olpItemIds(value: string) {
   const ids = value.split(",").map((s) => s.trim());
-  return ids.length === 4 && ids.every((id) => /^\d+$/.test(id)) ? ids : null;
+  return (ids.length === 4 || ids.length === 2) && ids.every((id) => /^\d+$/.test(id)) ? ids : null;
 }
 
 /** Red when either protected route loses light: both routes matter, so any break is a failure. */
@@ -15,6 +15,10 @@ export function olpStatus(items: (InterfaceItem | undefined)[], host: string, no
     const n = Number(i.lastvalue);
     return Number.isFinite(n) ? n : null;
   });
+  if (values.length === 2 && values.every((v) => v !== null)) {
+    const [inp, th] = values as number[];
+    return inp! < th! ? { state: "down", message: "Rota sem luz" } : { state: "up", message: "Rota com luz" };
+  }
   if (values.length !== 4 || values.some((v) => v === null)) return { state: "unknown", message: "Proteção óptica sem leitura válida nos últimos 5 minutos" };
   const [in1, th1, in2, th2] = values as number[];
   const lost1 = in1! < th1!, lost2 = in2! < th2!;
