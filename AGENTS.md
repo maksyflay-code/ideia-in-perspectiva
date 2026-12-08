@@ -52,5 +52,4 @@ use the editor.
 - Single-switch imports are explicit admin actions in dynamically loaded SQLite services; preserve existing POPs and leave unknown/operator endpoints in notes instead of inventing links, because a port label alone does not identify a map endpoint.
 - Alarm-to-segment advice is a local pure lookup, never an external AI call.
 - Padtec spans without Line Loss may use padtec_spvl (SPVL SFP-down item IDs, 1=alarm).
-- Parks replaced by Padtec; no Admin Parks import.
-- Parallel links between the same POP pair render with per-link line offsets; an OLP link with two item ids (input,threshold) monitors one protected route, and links.notes (e.g. repair provider) shows in link and endpoint popups.
+- Same-pair links render offset; 2-id OLP = one route; links.notes shows in popups.
