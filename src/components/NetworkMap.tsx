@@ -54,7 +54,7 @@ function buildData(net: Network, channelId: number | null, z?: ZabbixStatus, m?:
         const state = linkVisualState(l, z, { from, to });
         return [{
         type: "Feature" as const,
-         properties: { id: l.id, km: l.distance_km, state, dwdm: isDwdmLink(from, to), flowing: state === "up" || state === "unmonitored", offset: offsetOf(l) },
+         properties: { id: l.id, km: l.distance_km, state, dwdm: isDwdmLink(from, to), flowing: state === "up" || state === "unmonitored", offset: offsetOf(l), routeLabel: l.monitor_kind === "olp_power" ? (l.notes?.trim() ?? "") : "", routeLabelOffset: [0, offsetOf(l) / 7] },
         geometry: {
           type: "LineString" as const,
           coordinates: [
@@ -262,6 +262,14 @@ export default function NetworkMap({
       if (ctx) m.addLayer({ id: "dwdm-bolts", type: "symbol", source: "dwdm-bolts", layout: { "icon-image": "fiber-bolt", "icon-allow-overlap": true, "icon-ignore-placement": true } });
       m.addLayer({ id: "link-suspect", type: "line", source: "links", filter: ["in", ["get", "state"], ["literal", ["suspect", "degraded"]]], paint: { "line-offset": ["get", "offset"], "line-color": standby, "line-width": 4 } });
       m.addLayer({ id: "link-down", type: "line", source: "links", filter: ["==", ["get", "state"], "down"], paint: { "line-offset": ["get", "offset"], "line-color": down, "line-width": 4 } });
+      m.addLayer({
+        id: "link-route-labels",
+        type: "symbol",
+        source: "links",
+        filter: ["!=", ["get", "routeLabel"], ""],
+        layout: { "symbol-placement": "line", "text-field": ["get", "routeLabel"], "text-size": 11, "text-offset": ["get", "routeLabelOffset"], "text-allow-overlap": true, "text-ignore-placement": true },
+        paint: { "text-color": cssVar("--map-label"), "text-halo-color": outline, "text-halo-width": 2 },
+      });
       m.addLayer({ id: "ping-alert", type: "circle", source: "pops", filter: ["==", ["get", "ping"], true], paint: { "circle-radius": 14, "circle-color": down, "circle-opacity": 0.5 } });
       m.addLayer({ id: "pops", type: "circle", source: "pops", paint: { "circle-radius": 7, "circle-color": ["match", ["get", "state"], "ok", online, "warn", standby, "down", down, "unknown", neutral, signal], "circle-stroke-color": outline, "circle-stroke-width": 3 } });
       m.addLayer({

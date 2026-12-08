@@ -180,6 +180,27 @@ describe("Equipamentos sobrepostos", () => {
     act(() => request.mock.calls.at(-1)?.[0]?.(200));
     expect(mock.sources["sw-pulses"].data.features.length).toBeGreaterThan(0);
   });
+  it("exibe Line e responsável pelo reparo somente nos cabos de proteção óptica", () => {
+    const net: Network = {
+      pops: [
+        { id: 1, name: "dci-datacom-brdigital", city: "Fortaleza", lat: -3.75, lng: -38.52, notes: "" },
+        { id: 2, name: "dci-datacom-globenet", city: "Fortaleza", lat: -3.73, lng: -38.45, notes: "" },
+        { id: 3, name: "sw-fortaleza", city: "Fortaleza", lat: -3.74, lng: -38.5, notes: "" },
+      ],
+      links: [
+        { id: 1, from_pop: 1, to_pop: 2, distance_km: 10, zabbix_host: "dci-datacom-brdigital", zabbix_item: "161759,161757", monitor_kind: "olp_power", notes: "Line 1 · Reparo ProveNet" },
+        { id: 2, from_pop: 1, to_pop: 2, distance_km: 10, zabbix_host: "dci-datacom-brdigital", zabbix_item: "161760,161758", monitor_kind: "olp_power", notes: "Line 2 · Reparo Tely" },
+        { id: 3, from_pop: 1, to_pop: 3, distance_km: 1, zabbix_host: "", zabbix_item: "", notes: "Anotação interna" },
+      ],
+      channels: [],
+    };
+    render(<NetworkMap network={net} channelId={null} />);
+    act(() => mock.handlers["load"]?.());
+    const features = mock.sources["links"].data.features;
+    expect(features.map((f: any) => f.properties.routeLabel)).toEqual(["Line 1 · Reparo ProveNet", "Line 2 · Reparo Tely", ""]);
+    expect(features[0].properties.routeLabelOffset).not.toEqual(features[1].properties.routeLabelOffset);
+    expect(mock.layers["link-route-labels"].layout["text-field"]).toEqual(["get", "routeLabel"]);
+  });
   it("avança a animação e cancela ao sair", () => {
     const request = vi.spyOn(window, "requestAnimationFrame").mockReturnValue(42);
     const cancel = vi.spyOn(window, "cancelAnimationFrame");
