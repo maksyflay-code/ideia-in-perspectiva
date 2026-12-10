@@ -113,7 +113,7 @@ export default function NetworkMap({
   network: Network;
   channelId: number | null;
   zabbix?: ZabbixStatus | undefined;
-  kind?: "sw" | "dwdm";
+  kind?: "sw" | "dwdm" | "rota";
 }) {
   const el = useRef<HTMLDivElement>(null);
   const map = useRef<maplibregl.Map | null>(null);
@@ -275,7 +275,7 @@ export default function NetworkMap({
         const from = fromPop?.name ?? "?";
         const to = toPop?.name ?? "?";
         const state = linkVisualState(link, current.zabbix, { from: fromPop, to: toPop });
-        const labels = { up: link.monitor_kind === "padtec_loss" ? "Line sem alarme de perda de sinal" : link.monitor_kind === "padtec_spvl" ? "Canal de supervisão ativo" : "Porta ativa", down: "Ligação caída", unknown: "Estado indisponível", unmonitored: "Ligação cadastrada · sem monitoramento", suspect: "Alarme nas duas pontas · falha do trecho não confirmada", degraded: "Uma rota da proteção caída · tráfego pela outra" };
+        const labels = { up: link.monitor_kind === "padtec_loss" ? "Line sem alarme de perda de sinal" : link.monitor_kind === "padtec_spvl" ? "Canal de supervisão ativo" : "Porta ativa", down: "Ligação caída", unknown: "Estado indisponível", unmonitored: "Ligação cadastrada · sem monitoramento", suspect: "Alarme nas duas pontas · falha do trecho não confirmada", degraded: link.monitor_kind === "olp_power" ? "Uma rota da proteção caída · tráfego pela outra" : "Sinal óptico atenuado" };
         const message = current.zabbix?.byLink?.[String(id)]?.message;
         new maplibregl.Popup({ offset: 12 }).setLngLat(e.lngLat)
           .setHTML(`<strong>${escapeHtml(from)} ↔ ${escapeHtml(to)}</strong><br/>${link.distance_km} km<br/>${labels[state]}${message && message !== labels[state] ? `<br/>${escapeHtml(message)}` : ""}${link.notes?.trim() ? `<br/><strong>${escapeHtml(link.notes.trim())}</strong>` : ""}`).addTo(m);

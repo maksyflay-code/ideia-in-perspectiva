@@ -3,19 +3,25 @@ import { useQuery, useQueryClient, useSuspenseQuery } from "@tanstack/react-quer
 import { PanelLeftClose, PanelLeftOpen } from "lucide-react";
 import { logout } from "@/lib/network.functions";
 import { lazy, Suspense, useState } from "react";
-import { networkQuery, zabbixQuery } from "@/lib/network.queries";
+import { attenuationQuery, networkQuery, zabbixQuery } from "@/lib/network.queries";
+import { combineStatus } from "@/lib/attenuation";
 import { pathDistance } from "@/lib/network.types";
-import { filterNetwork } from "@/lib/map-layout";
+import { filterNetwork, type MapKind } from "@/lib/map-layout";
 import Brand from "@/components/Brand";
 import { Button } from "@/components/ui/button";
 
 const NetworkMap = lazy(() => import("@/components/NetworkMap"));
 
-export default function MapPage({ kind }: { kind: "sw" | "dwdm" }) {
+export default function MapPage({ kind }: { kind: MapKind }) {
   const { data: all } = useSuspenseQuery(networkQuery);
   const net = filterNetwork(all, kind);
   const [channelId, setChannelId] = useState<number | null>(null);
-  const { data: zbx } = useQuery(zabbixQuery);
+  const { data: zbxRaw } = useQuery(zabbixQuery);
+  const { data: att } = useQuery({ ...attenuationQuery, enabled: kind === "rota" });
+  // Route map: a link turns red/yellow from the port state or the switch's own Rx-power threshold.
+  const zbx = kind === "rota" && zbxRaw?.enabled && att
+    ? { ...zbxRaw, byLink: Object.fromEntries(net.links.flatMap((l) => { const st = combineStatus(zbxRaw.byLink?.[String(l.id)], att.byLink[String(l.id)]); return st ? [[String(l.id), st]] : []; })) }
+    : zbxRaw;
   const zc = { ok: 0, warn: 0, down: 0, unknown: 0 };
   if (zbx?.enabled) for (const p of net.pops) zc[zbx.byName[p.name]?.state ?? "unknown"]++;
   const ch = net.channels.find((c) => c.id === channelId);
@@ -35,7 +41,7 @@ export default function MapPage({ kind }: { kind: "sw" | "dwdm" }) {
         <header className="flex flex-wrap items-center justify-between gap-2 bg-primary px-4 py-3 text-primary-foreground">
           <div>
             <Brand compact />
-            <h1 className="mt-2 text-xs font-semibold">{kind === "sw" ? "Rede IVI Telecom" : "DWDM IVI Telecom"}</h1>
+            <h1 className="mt-2 text-xs font-semibold">{kind === "sw" ? "Rede IVI Telecom" : kind === "rota" ? "Rota DWDM nos switches" : "DWDM IVI Telecom"}</h1>
             <p className="text-xs text-primary-foreground/75">
               {net.pops.length} POPs · {net.links.length} ligações
             </p>
@@ -48,9 +54,10 @@ export default function MapPage({ kind }: { kind: "sw" | "dwdm" }) {
             </Button>
           </div>
         </header>
-        <nav aria-label="Mapas" className="grid grid-cols-2 gap-1 border-b p-2 text-xs">
+        <nav aria-label="Mapas" className="grid grid-cols-3 gap-1 border-b p-2 text-xs">
           <Link to="/" className={`rounded-md px-3 py-2 text-center ${kind === "sw" ? "bg-accent text-accent-foreground" : "text-muted-foreground hover:bg-muted"}`}>Switches</Link>
           <Link to="/dwdm" className={`rounded-md px-3 py-2 text-center ${kind === "dwdm" ? "bg-accent text-accent-foreground" : "text-muted-foreground hover:bg-muted"}`}>DWDM Padtec / ECI / Parks</Link>
+          <Link to="/rota" className={`rounded-md px-3 py-2 text-center ${kind === "rota" ? "bg-accent text-accent-foreground" : "text-muted-foreground hover:bg-muted"}`}>Rota DWDM nos switches</Link>
         </nav>
         {zbx?.enabled && (
           <div className="border-b px-4 py-2 text-xs">
@@ -67,6 +74,11 @@ export default function MapPage({ kind }: { kind: "sw" | "dwdm" }) {
           </div>
         )}
         <div className="flex-1 overflow-auto p-3">
+          {kind === "rota" && <div aria-label="Atenuação" className="mb-3 flex flex-wrap gap-3 border-b pb-3 text-xs text-muted-foreground">
+            <span className="flex items-center gap-1"><span className="h-1 w-5 bg-destructive" /> Porta caída ou sinal abaixo do limite</span>
+            <span className="flex items-center gap-1"><span className="h-1 w-5 bg-standby" /> Atenuado (até 3 dB do limite)</span>
+            {att?.error && <span className="text-destructive">{att.error}</span>}
+          </div>}
           {kind === "dwdm" && <div aria-label="Estado das ligações" className="mb-3 flex flex-wrap gap-3 border-b pb-3 text-xs text-muted-foreground">
             <span className="flex items-center gap-1"><span className="h-1 w-5 bg-destructive" /> Falha confirmada</span>
             <span className="flex items-center gap-1"><span className="h-1 w-5 bg-standby" /> Alarme nas duas pontas</span>

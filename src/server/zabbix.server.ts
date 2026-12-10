@@ -253,3 +253,33 @@ export async function listDwdmItems(kind: DwdmKind): Promise<DiscoveryItem[]> {
     output: ["itemid", "name", "key_"], hostids: selected.map((h) => h.hostid), selectHosts: ["host"],
   }) as DiscoveryItem[];
 }
+
+/** Rx power vs. the module's own low threshold for each link's monitored switch port. */
+export async function getAttenuation(links: Link[]) {
+  const { attenuationStatus, interfacePrefix } = await import("@/lib/attenuation");
+  const c = cfg();
+  const out: Record<string, LinkStatus> = {};
+  const ids = links.map((l) => l.zabbix_item.trim().split(",")[0]?.trim() ?? "").filter((x) => /^\d+$/.test(x));
+  if (!c || !ids.length) return out;
+  const ports = (await call(c, "item.get", { output: ["itemid", "hostid", "name"], itemids: ids })) as { itemid: string; hostid: string; name: string }[];
+  const hostids = [...new Set(ports.map((p) => p.hostid))];
+  if (!hostids.length) return out;
+  const optical = (await call(c, "item.get", {
+    output: ["hostid", "name", "key_", "lastvalue", "lastclock"], hostids,
+    search: { key_: ["laneRxPower", "optMdlRxSignalLow"] }, searchByAny: true, filter: { status: 0 },
+  })) as { hostid: string; name: string; key_: string; lastvalue: string; lastclock: string }[];
+  const readings = new Map<string, { rx?: string; threshold?: string; clock?: string }>();
+  for (const o of optical) {
+    const k = o.hostid + "|" + interfacePrefix(o.name);
+    const r = readings.get(k) ?? {};
+    if (o.key_.startsWith("laneRxPower")) { r.rx = o.lastvalue; r.clock = o.lastclock; } else r.threshold = o.lastvalue;
+    readings.set(k, r);
+  }
+  const byId = new Map(ports.map((p) => [p.itemid, p]));
+  for (const l of links) {
+    const p = byId.get(l.zabbix_item.trim().split(",")[0]?.trim() ?? "");
+    const st = p ? attenuationStatus(readings.get(p.hostid + "|" + interfacePrefix(p.name))) : undefined;
+    if (st) out[String(l.id)] = st;
+  }
+  return out;
+}

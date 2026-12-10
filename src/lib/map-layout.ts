@@ -56,8 +56,14 @@ export function isDwdmLink(from: Network["pops"][number], to: Network["pops"][nu
   return equipmentType(from.name) !== "sw" && equipmentType(to.name) !== "sw";
 }
 /** Splits the saved network into the switch map or the DWDM (Padtec/ECI) map without copying data. */
-export function filterNetwork(net: Network, kind: "sw" | "dwdm"): Network {
-  const pops = net.pops.filter((p) => (equipmentType(p.name) === "sw") === (kind === "sw"));
+export type MapKind = "sw" | "dwdm" | "rota";
+/** Switches colocated (~3 km) with a DWDM site, i.e. the switches the DWDM path passes through. */
+export function dwdmSiteSwitches(pops: Pop[]) {
+  const dwdm = pops.filter((p) => equipmentType(p.name) !== "sw");
+  return pops.filter((p) => equipmentType(p.name) === "sw" && dwdm.some((d) => Math.hypot(d.lng - p.lng, d.lat - p.lat) <= 0.03));
+}
+export function filterNetwork(net: Network, kind: MapKind): Network {
+  const pops = kind === "rota" ? dwdmSiteSwitches(net.pops) : net.pops.filter((p) => (equipmentType(p.name) === "sw") === (kind === "sw"));
   const ids = new Set(pops.map((p) => p.id));
   return {
     pops,

@@ -1,6 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import type { Network, Pop, Link, Channel } from "./network.types";
+import type { LinkStatus } from "./link-status";
 
 async function db() {
   const { getDb } = await import("@/server/db.server");
@@ -174,6 +175,17 @@ export const getZabbixStatus = createServerFn({ method: "GET" }).handler(async (
   const status = await z.getStatus(names, links);
   const { parksStatus } = await import("./parks-status");
   return { ...status, byName: parksStatus(status.byName, names) };
+});
+
+export const getAttenuationStatus = createServerFn({ method: "GET" }).handler(async () => {
+  await (await auth()).requireViewer();
+  const d = await db();
+  const { filterNetwork } = await import("./map-layout");
+  const pops = d.prepare("SELECT * FROM pops").all() as Network["pops"];
+  const links = d.prepare("SELECT * FROM links ORDER BY id").all() as Link[];
+  const route = filterNetwork({ pops, links, channels: [] }, "rota").links.filter((l) => l.zabbix_item.trim());
+  const z = await import("@/server/zabbix.server");
+  try { return { byLink: await z.getAttenuation(route) }; } catch { return { byLink: {} as Record<string, LinkStatus>, error: "Não foi possível ler a potência óptica" }; }
 });
 
 export const getPadtecOpticalItems = createServerFn({ method: "GET" }).handler(async () => {
