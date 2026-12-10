@@ -10,6 +10,8 @@ export type Link = {
   optical_down_value?: string;
   /** Free text shown in popups, e.g. who repairs this route. */
   notes?: string;
+  /** Route map only: monitored switch links whose DWDM path crosses this span. */
+  carriers?: number[];
 };
 export type Channel = {
   id: number;

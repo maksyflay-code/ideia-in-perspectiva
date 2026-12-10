@@ -30,3 +30,12 @@ export function combineStatus(port: LinkStatus | undefined, att: LinkStatus | un
   if (att.state === "down" || att.state === "degraded") return att;
   return port && port.state !== "up" ? port : att;
 }
+
+/** A DWDM span on the route map takes the worst status of the switch links riding through it. */
+export function carrierStatus(list: { label: string; status: LinkStatus | undefined }[]): LinkStatus | undefined {
+  for (const state of ["down", "degraded"] as const) {
+    const hit = list.filter((x) => x.status?.state === state);
+    if (hit.length) return { state, message: hit.map((x) => `${x.label}: ${x.status!.message}`).join(" · ") };
+  }
+  return list.some((x) => x.status?.state === "up") ? { state: "up", message: "Ligações que passam aqui estão normais" } : undefined;
+}

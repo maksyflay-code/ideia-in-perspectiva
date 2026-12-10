@@ -26,4 +26,11 @@ describe("mapa rota DWDM", () => {
     const r = filterNetwork(net, "rota");
     expect(r.links.map((l) => [l.from_pop, l.to_pop])).toEqual([[1, 3]]);
   });
+  it("trecho intermediário herda a ligação de switch que passa por ele", () => {
+    const p = (id: number, name: string, lat: number) => ({ id, name, city: "", lat, lng: 0, notes: "" });
+    const pops = [p(1, "sw-a", 0), p(2, "padtec-a", 0), p(3, "sw-b", 1), p(4, "padtec-b", 1), p(5, "sw-c", 2), p(6, "padtec-c", 2)];
+    const L = (id: number, f: number, t: number, item = "") => ({ id, from_pop: f, to_pop: t, distance_km: 1, zabbix_host: "", zabbix_item: item });
+    const r = filterNetwork({ pops, links: [L(1, 2, 4), L(2, 4, 6), L(9, 1, 5, "123")], channels: [] }, "rota");
+    expect(r.links.filter((l) => l.id < 0).map((l) => l.carriers)).toEqual([[9], [9]]);
+  });
 });

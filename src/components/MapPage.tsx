@@ -4,7 +4,7 @@ import { PanelLeftClose, PanelLeftOpen } from "lucide-react";
 import { logout } from "@/lib/network.functions";
 import { lazy, Suspense, useState } from "react";
 import { attenuationQuery, networkQuery, zabbixQuery } from "@/lib/network.queries";
-import { combineStatus } from "@/lib/attenuation";
+import { carrierStatus, combineStatus } from "@/lib/attenuation";
 import { pathDistance } from "@/lib/network.types";
 import { filterNetwork, type MapKind } from "@/lib/map-layout";
 import Brand from "@/components/Brand";
@@ -20,7 +20,16 @@ export default function MapPage({ kind }: { kind: MapKind }) {
   const { data: att } = useQuery({ ...attenuationQuery, enabled: kind === "rota" });
   // Route map: a link turns red/yellow from the port state or the switch's own Rx-power threshold.
   const zbx = kind === "rota" && zbxRaw?.enabled && att
-    ? { ...zbxRaw, byLink: Object.fromEntries(net.links.flatMap((l) => { const st = combineStatus(zbxRaw.byLink?.[String(l.id)], att.byLink[String(l.id)]); return st ? [[String(l.id), st]] : []; })) }
+    ? (() => {
+        const own = (id: number) => combineStatus(zbxRaw.byLink?.[String(id)], att.byLink[String(id)]);
+        const nm = (id: number) => all.pops.find((p) => p.id === id)?.name.replace(/^sw-/, "") ?? "?";
+        return { ...zbxRaw, byLink: Object.fromEntries(net.links.flatMap((l) => {
+          const st = l.carriers
+            ? carrierStatus(l.carriers.map((c) => { const x = net.links.find((y) => y.id === c)!; return { label: `${nm(x.from_pop)} → ${nm(x.to_pop)}`, status: own(c) }; }))
+            : own(l.id);
+          return st ? [[String(l.id), st]] : [];
+        })) };
+      })()
     : zbxRaw;
   const zc = { ok: 0, warn: 0, down: 0, unknown: 0 };
   if (zbx?.enabled) for (const p of net.pops) zc[zbx.byName[p.name]?.state ?? "unknown"]++;

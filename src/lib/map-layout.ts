@@ -73,9 +73,11 @@ export function filterNetwork(net: Network, kind: MapKind): Network {
   };
 }
 
-/** Switch links among DWDM-site switches, plus one path segment per DWDM span that no switch link covers yet. */
+/** Switch links among DWDM-site switches, plus one path segment per DWDM span that no switch link covers yet.
+ * Each such span lists as carriers the monitored switch links whose shortest DWDM path crosses it,
+ * because switches connect over long logical hops that ride the DWDM through intermediate sites. */
 function routeLinks(net: Network, sws: Pop[], ids: Set<number>) {
-  const links = net.links.filter((l) => ids.has(l.from_pop) && ids.has(l.to_pop));
+  const links: Network["links"] = net.links.filter((l) => ids.has(l.from_pop) && ids.has(l.to_pop));
   const key = (a: number, b: number) => (a < b ? `${a}-${b}` : `${b}-${a}`);
   const have = new Set(links.map((l) => key(l.from_pop, l.to_pop)));
   const byId = new Map(net.pops.map((p) => [p.id, p]));
@@ -85,12 +87,49 @@ function routeLinks(net: Network, sws: Pop[], ids: Set<number>) {
     for (const s of sws) { const h = Math.hypot(s.lng - d.lng, s.lat - d.lat); if (h <= dist) { best = s; dist = h; } }
     return best;
   };
-  let virtual = -1;
+  // DWDM span graph between switch sites (nodes = nearest switch of each DWDM endpoint).
+  const adj = new Map<number, Set<number>>();
+  const spans: { a: number; b: number; km: number }[] = [];
   for (const l of net.links) {
     const a = nearest(byId.get(l.from_pop)), b = nearest(byId.get(l.to_pop));
-    if (!a || !b || a.id === b.id || have.has(key(a.id, b.id))) continue;
-    have.add(key(a.id, b.id));
-    links.push({ id: virtual--, from_pop: a.id, to_pop: b.id, distance_km: l.distance_km, zabbix_host: "", zabbix_item: "", notes: "Caminho do DWDM · sem porta de switch cadastrada neste trecho" });
+    if (!a || !b || a.id === b.id) continue;
+    if (!adj.has(a.id)) adj.set(a.id, new Set());
+    if (!adj.has(b.id)) adj.set(b.id, new Set());
+    adj.get(a.id)!.add(b.id); adj.get(b.id)!.add(a.id);
+    spans.push({ a: a.id, b: b.id, km: l.distance_km });
+  }
+  // Switches of the same site share one node in the path search.
+  const siteOf = (id: number) => {
+    const p = byId.get(id);
+    if (!p) return [];
+    return [...adj.keys()].filter((n) => { const q = byId.get(n)!; return Math.hypot(q.lng - p.lng, q.lat - p.lat) <= 0.03; });
+  };
+  const carriers = new Map<string, number[]>();
+  for (const l of links) {
+    if (!l.zabbix_item.trim()) continue;
+    const from = siteOf(l.from_pop), to = new Set(siteOf(l.to_pop));
+    if (!from.length || !to.size || from.some((n) => to.has(n))) continue;
+    const prev = new Map<number, number>(from.map((n) => [n, n]));
+    const queue = [...from];
+    let end: number | undefined;
+    while (queue.length && end === undefined) {
+      const n = queue.shift()!;
+      for (const m of adj.get(n) ?? []) if (!prev.has(m)) { prev.set(m, n); if (to.has(m)) { end = m; break; } queue.push(m); }
+    }
+    for (let n = end; n !== undefined && prev.get(n) !== n; n = prev.get(n)!) {
+      const k = key(n, prev.get(n)!);
+      carriers.set(k, [...(carriers.get(k) ?? []), l.id]);
+    }
+  }
+  const name = (id: number) => byId.get(id)?.name.replace(/^sw-/, "") ?? "?";
+  let virtual = -1;
+  for (const s of spans) {
+    if (have.has(key(s.a, s.b))) continue;
+    have.add(key(s.a, s.b));
+    const c = carriers.get(key(s.a, s.b)) ?? [];
+    const via = c.map((id) => links.find((l) => l.id === id)!).map((l) => `${name(l.from_pop)} → ${name(l.to_pop)}`);
+    links.push({ id: virtual--, from_pop: s.a, to_pop: s.b, distance_km: s.km, zabbix_host: "", zabbix_item: "", carriers: c,
+      notes: via.length ? `Caminho do DWDM · passam aqui: ${via.join(", ")}` : "Caminho do DWDM · nenhuma ligação de switch monitorada passa por este trecho" });
   }
   return links;
 }
