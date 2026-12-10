@@ -71,22 +71,6 @@ function buildData(net: Network, channelId: number | null, z?: ZabbixStatus, m?:
     const key = String(positions.get(p.id) ?? [p.lng, p.lat]);
     groups.set(key, [...(groups.get(key) ?? []), p]);
   }
-  // Alternate labels above/below for side-by-side equipment so names never overlap.
-  const sideIndex = new Map<number, number>();
-  {
-    const rows = new Map<string, typeof net.pops>();
-    for (const p of net.pops) {
-      // Spread members share the same display latitude (same screen row).
-      const at = positions.get(p.id);
-      if (!at || (at[0] === p.lng && at[1] === p.lat)) continue;
-      const k = at[1].toFixed(7);
-      rows.set(k, [...(rows.get(k) ?? []), p]);
-    }
-    for (const row of rows.values()) {
-      row.sort((a, b) => (positions.get(a.id)?.[0] ?? a.lng) - (positions.get(b.id)?.[0] ?? b.lng));
-      if (row.length > 1) row.forEach((p, i) => sideIndex.set(p.id, i));
-    }
-  }
   const pops = {
     type: "FeatureCollection" as const,
     features: [...groups.values()].map((members) => {
@@ -103,8 +87,6 @@ function buildData(net: Network, channelId: number | null, z?: ZabbixStatus, m?:
         city: p.city,
         state,
         dwdm: members.every((x) => equipmentType(x.name) !== "sw"),
-        labelAnchor: (sideIndex.get(p.id) ?? 0) % 2 ? "bottom" : "top",
-        labelOffset: (sideIndex.get(p.id) ?? 0) % 2 ? [0, -0.9] : [0, 0.9],
         label: members.length > 1 ? `${mapLabel(p.name).split("\n").pop()} (${members.length})` : mapLabel(p.name),
         count: members.length,
         ping: !!z?.enabled && !z.error && members.some((x) => z.byName[x.name]?.pingDown),
@@ -267,7 +249,7 @@ export default function NetworkMap({
         type: "symbol",
         source: "links",
         filter: ["!=", ["get", "routeLabel"], ""],
-        layout: { "symbol-placement": "line", "text-field": ["get", "routeLabel"], "text-size": 11, "text-offset": ["get", "routeLabelOffset"], "text-allow-overlap": true, "text-ignore-placement": true },
+        layout: { "symbol-placement": "line", "text-field": ["get", "routeLabel"], "text-size": 11, "text-offset": ["get", "routeLabelOffset"], "text-allow-overlap": false, "text-padding": 4 },
         paint: { "text-color": cssVar("--map-label"), "text-halo-color": outline, "text-halo-width": 2 },
       });
       m.addLayer({ id: "ping-alert", type: "circle", source: "pops", filter: ["==", ["get", "ping"], true], paint: { "circle-radius": 14, "circle-color": down, "circle-opacity": 0.5 } });
@@ -276,8 +258,10 @@ export default function NetworkMap({
         id: "pop-labels",
         type: "symbol",
         source: "pops",
-        layout: { "text-field": ["get", "label"], "text-size": 10, "text-max-width": 9, "text-offset": ["get", "labelOffset"], "text-anchor": ["get", "labelAnchor"], "text-allow-overlap": true },
-        paint: { "text-color": cssVar("--map-label"), "text-halo-color": outline, "text-halo-width": 1.5 },
+        // Try all sides against actual rendered labels, including nearby cities and OLP routes.
+        // Forced alternation every two points still overlaps when three equipment share a site.
+        layout: { "text-field": ["get", "label"], "text-size": 11, "text-max-width": 10, "text-variable-anchor": ["bottom", "top", "right", "left", "bottom-right", "bottom-left", "top-right", "top-left"], "text-radial-offset": 1.2, "text-justify": "auto", "text-padding": 4, "text-allow-overlap": false },
+        paint: { "text-color": cssVar("--map-label"), "text-halo-color": outline, "text-halo-width": 2 },
       });
       const showLink = (e: maplibregl.MapLayerMouseEvent) => {
         // Let point clicks list colocated equipment instead of replacing their popup.
