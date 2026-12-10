@@ -8,6 +8,7 @@ describe("spvlStatus", () => {
   it("fica vermelho se qualquer ponta alarmar", () => expect(spvlStatus([it0("0"), it0("1")], now).state).toBe("down"));
   it("verde com as duas pontas sem alarme", () => expect(spvlStatus([it0("0"), it0("0")], now).state).toBe("up"));
   it("desconhecido com leitura velha", () => expect(spvlStatus([{ ...it0("0"), lastclock: String(now / 1000 - 900) }], now).state).toBe("unknown"));
+  it("SPVL sem resposta nas pontas fica vermelho", () => expect(spvlStatus([it0("1", "cardPart2378_alarmSpvlTimeout.[5414]"), it0("1", "cardPart2378_alarmSpvlTimeout.[5415]")], now).state).toBe("down"));
   it("ignora item que não é alarme de SFP", () => expect(spvlStatus([it0("1", "cardPart2378_PinSFP1.[7171]")], now).state).toBe("unknown"));
 });
 
