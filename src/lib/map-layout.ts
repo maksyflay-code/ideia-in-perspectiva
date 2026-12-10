@@ -65,9 +65,32 @@ export function dwdmSiteSwitches(pops: Pop[]) {
 export function filterNetwork(net: Network, kind: MapKind): Network {
   const pops = kind === "rota" ? dwdmSiteSwitches(net.pops) : net.pops.filter((p) => (equipmentType(p.name) === "sw") === (kind === "sw"));
   const ids = new Set(pops.map((p) => p.id));
+  if (kind === "rota") return { pops, links: routeLinks(net, pops, ids), channels: [] };
   return {
     pops,
     links: net.links.filter((l) => ids.has(l.from_pop) && ids.has(l.to_pop)),
     channels: net.channels.filter((c) => [...c.primary_path, ...c.secondary_path].every((id) => ids.has(id))),
   };
+}
+
+/** Switch links among DWDM-site switches, plus one path segment per DWDM span that no switch link covers yet. */
+function routeLinks(net: Network, sws: Pop[], ids: Set<number>) {
+  const links = net.links.filter((l) => ids.has(l.from_pop) && ids.has(l.to_pop));
+  const key = (a: number, b: number) => (a < b ? `${a}-${b}` : `${b}-${a}`);
+  const have = new Set(links.map((l) => key(l.from_pop, l.to_pop)));
+  const byId = new Map(net.pops.map((p) => [p.id, p]));
+  const nearest = (d: Pop | undefined) => {
+    if (!d || equipmentType(d.name) === "sw") return undefined;
+    let best: Pop | undefined, dist = 0.03;
+    for (const s of sws) { const h = Math.hypot(s.lng - d.lng, s.lat - d.lat); if (h <= dist) { best = s; dist = h; } }
+    return best;
+  };
+  let virtual = -1;
+  for (const l of net.links) {
+    const a = nearest(byId.get(l.from_pop)), b = nearest(byId.get(l.to_pop));
+    if (!a || !b || a.id === b.id || have.has(key(a.id, b.id))) continue;
+    have.add(key(a.id, b.id));
+    links.push({ id: virtual--, from_pop: a.id, to_pop: b.id, distance_km: l.distance_km, zabbix_host: "", zabbix_item: "", notes: "Caminho do DWDM · sem porta de switch cadastrada neste trecho" });
+  }
+  return links;
 }

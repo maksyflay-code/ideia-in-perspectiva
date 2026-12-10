@@ -53,4 +53,4 @@ use the editor.
 - Alarm-to-segment advice is a local pure lookup, never an external AI call.
 - Padtec spans without Line Loss may use padtec_spvl (SPVL SFP-down item IDs, 1=alarm).
 - Same-pair links render offset; 2-id OLP = one route; links.notes shows in popups.
-- Third map /rota shows switches colocated (~3 km) with DWDM sites; links go red on port down or Rx ≤ the module's optMdlRxSignalLow, yellow within ATTENUATION_MARGIN_DB, matched to the monitored port by interface name on the same host.
+- Third map /rota shows switches colocated (~3 km) with DWDM sites plus virtual unmonitored segments for DWDM spans no switch link covers; links go red on port down or Rx ≤ the module's optMdlRxSignalLow, yellow within ATTENUATION_MARGIN_DB, matched to the monitored port by interface name on the same host.

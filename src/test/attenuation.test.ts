@@ -18,3 +18,12 @@ describe("atenuação nos switches da rota DWDM", () => {
     expect(interfacePrefix("Interface ten-gigabit-ethernet-1/1/1 - FO-X: Operational status")).toBe(interfacePrefix("Interface ten-gigabit-ethernet-1/1/1 - FO-X: Optical module rx power"));
   });
 });
+import { filterNetwork } from "@/lib/map-layout";
+describe("mapa rota DWDM", () => {
+  it("desenha o trecho DWDM entre switches mesmo sem ligação de switch", () => {
+    const p = (id: number, name: string, lat: number) => ({ id, name, city: "", lat, lng: 0, notes: "" });
+    const net = { pops: [p(1, "sw-a", 0), p(2, "padtec-a", 0.001), p(3, "sw-b", 1), p(4, "padtec-b", 1.001)], links: [{ id: 9, from_pop: 2, to_pop: 4, distance_km: 5, zabbix_host: "", zabbix_item: "" }], channels: [] };
+    const r = filterNetwork(net, "rota");
+    expect(r.links.map((l) => [l.from_pop, l.to_pop])).toEqual([[1, 3]]);
+  });
+});
