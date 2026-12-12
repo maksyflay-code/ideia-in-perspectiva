@@ -32,7 +32,7 @@ function lineFeatures(path: number[], positions: Map<number, [number, number]>) 
   };
 }
 
-function buildData(net: Network, channelId: number | null, z?: ZabbixStatus, m?: maplibregl.Map) {
+function buildData(net: Network, channelId: number | null, z?: ZabbixStatus, m?: maplibregl.Map, dwdmSites: number[] = []) {
   const positions = displayPositions(net.pops, m);
   const byId = new Map(net.pops.map((p) => [p.id, p]));
   // Parallel links between the same pair (e.g. two protected routes) get side offsets so both stay visible.
@@ -87,6 +87,7 @@ function buildData(net: Network, channelId: number | null, z?: ZabbixStatus, m?:
         city: p.city,
         state,
         dwdm: members.every((x) => equipmentType(x.name) !== "sw"),
+        onDwdm: members.some((x) => dwdmSites.includes(x.id)),
         label: members.length > 1 ? `${mapLabel(p.name).split("\n").pop()} (${members.length})` : mapLabel(p.name),
         count: members.length,
         ping: !!z?.enabled && !z.error && members.some((x) => z.byName[x.name]?.pingDown),
@@ -109,17 +110,20 @@ export default function NetworkMap({
   network,
   channelId,
   zabbix,
+  dwdmSites = [],
 }: {
   network: Network;
   channelId: number | null;
   zabbix?: ZabbixStatus | undefined;
-  kind?: "sw" | "dwdm" | "rota";
+  kind?: "sw" | "dwdm";
+  /** Switch POP ids colocated with a DWDM site; they get a highlight ring. */
+  dwdmSites?: number[];
 }) {
   const el = useRef<HTMLDivElement>(null);
   const map = useRef<maplibregl.Map | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const latest = useRef({ network, channelId, zabbix });
-  latest.current = { network, channelId, zabbix };
+  const latest = useRef({ network, channelId, zabbix, dwdmSites });
+  latest.current = { network, channelId, zabbix, dwdmSites };
 
   useEffect(() => {
     if (!el.current) return;
@@ -145,7 +149,7 @@ export default function NetworkMap({
       const source = m.getSource("dwdm-bolts") as maplibregl.GeoJSONSource | undefined;
       if (!source) return;
       const current = latest.current;
-      const data = buildData(current.network, current.channelId, current.zabbix, m);
+      const data = buildData(current.network, current.channelId, current.zabbix, m, current.dwdmSites);
       const features = data.links.features.filter((f) => f.properties.dwdm && f.properties.flowing).flatMap((f) => {
         const start = f.geometry.coordinates[0];
         const end = f.geometry.coordinates[1];
@@ -227,7 +231,7 @@ export default function NetworkMap({
         ctx.closePath(); ctx.fill(); ctx.stroke();
         m.addImage("fiber-bolt", ctx.getImageData(0, 0, 32, 40), { pixelRatio: 2 });
       }
-      const d = buildData(latest.current.network, latest.current.channelId, latest.current.zabbix, m);
+      const d = buildData(latest.current.network, latest.current.channelId, latest.current.zabbix, m, latest.current.dwdmSites);
       m.addSource("links", { type: "geojson", data: d.links });
       m.addSource("secondary", { type: "geojson", data: d.secondary });
       m.addSource("primary", { type: "geojson", data: d.primary });
@@ -253,7 +257,7 @@ export default function NetworkMap({
         paint: { "text-color": cssVar("--map-label"), "text-halo-color": outline, "text-halo-width": 2 },
       });
       m.addLayer({ id: "ping-alert", type: "circle", source: "pops", filter: ["==", ["get", "ping"], true], paint: { "circle-radius": 14, "circle-color": down, "circle-opacity": 0.5 } });
-      m.addLayer({ id: "pops", type: "circle", source: "pops", paint: { "circle-radius": 7, "circle-color": ["match", ["get", "state"], "ok", online, "warn", standby, "down", down, "unknown", neutral, signal], "circle-stroke-color": outline, "circle-stroke-width": 3 } });
+      m.addLayer({ id: "pops", type: "circle", source: "pops", paint: { "circle-radius": 7, "circle-color": ["match", ["get", "state"], "ok", online, "warn", standby, "down", down, "unknown", neutral, signal], "circle-stroke-color": ["case", ["get", "onDwdm"], cssVar("--dwdm-route"), outline], "circle-stroke-width": ["case", ["get", "onDwdm"], 4, 3] } });
       m.addLayer({
         id: "pop-labels",
         type: "symbol",
@@ -296,7 +300,7 @@ export default function NetworkMap({
           const extra = (label[state] ? `<br/><em>${label[state]}</em>` : "") + (status?.problems.slice(0, 5) ?? []).map((x) => `<br/>• ${escapeHtml(x.name)}`).join("");
           const repairs = current.network.links.filter((l) => (l.from_pop === p.id || l.to_pop === p.id) && l.notes?.trim())
             .map((l) => { const st = linkVisualState(l, current.zabbix, { from: current.network.pops.find((x) => x.id === l.from_pop), to: current.network.pops.find((x) => x.id === l.to_pop) }); return `<br/>${st === "down" ? "⚠ " : ""}${escapeHtml(l.notes!.trim())}${st === "down" ? " · rota caída" : ""}`; }).join("");
-          return `<section class="map-equipment"><strong>${escapeHtml(p.name)}</strong><br/><span class="map-equipment-city">${escapeHtml(p.city)}</span>${extra}${repairs}</section>`;
+          return `<section class="map-equipment"><strong>${escapeHtml(p.name)}</strong><br/><span class="map-equipment-city">${escapeHtml(p.city)}</span>${current.dwdmSites.includes(p.id) ? "<br/><em>Rota DWDM passa por este switch</em>" : ""}${extra}${repairs}</section>`;
         }).join("");
         const coords = (f.geometry as { coordinates: number[] }).coordinates as [number, number];
         new maplibregl.Popup({ offset: 12 })
@@ -308,7 +312,7 @@ export default function NetworkMap({
       m.on("mouseleave", "pops", () => (m.getCanvas().style.cursor = ""));
        m.on("moveend", () => {
         const current = latest.current;
-        const d = buildData(current.network, current.channelId, current.zabbix, m);
+        const d = buildData(current.network, current.channelId, current.zabbix, m, current.dwdmSites);
         (m.getSource("pops") as maplibregl.GeoJSONSource).setData(d.pops);
         (m.getSource("links") as maplibregl.GeoJSONSource).setData(d.links);
          (m.getSource("primary") as maplibregl.GeoJSONSource).setData(d.primary);
@@ -328,7 +332,7 @@ export default function NetworkMap({
   useEffect(() => {
     const m = map.current;
     if (!m || !m.getSource("pops") || !m.getSource("links")) return;
-    const d = buildData(network, channelId, zabbix, m);
+    const d = buildData(network, channelId, zabbix, m, dwdmSites);
     (m.getSource("links") as maplibregl.GeoJSONSource).setData(d.links);
     (m.getSource("pops") as maplibregl.GeoJSONSource).setData(d.pops);
     (m.getSource("primary") as maplibregl.GeoJSONSource).setData(d.primary);
@@ -339,7 +343,7 @@ export default function NetworkMap({
   useEffect(() => {
     const m = map.current;
     if (!m || !m.getSource("pops") || !m.getSource("links")) return;
-    const d = buildData(network, channelId, zabbix, m);
+    const d = buildData(network, channelId, zabbix, m, dwdmSites);
     (m.getSource("pops") as maplibregl.GeoJSONSource).setData(d.pops);
     (m.getSource("links") as maplibregl.GeoJSONSource).setData(d.links);
   }, [zabbix]);

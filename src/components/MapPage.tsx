@@ -3,10 +3,9 @@ import { useQuery, useQueryClient, useSuspenseQuery } from "@tanstack/react-quer
 import { PanelLeftClose, PanelLeftOpen } from "lucide-react";
 import { logout } from "@/lib/network.functions";
 import { lazy, Suspense, useState } from "react";
-import { attenuationQuery, networkQuery, zabbixQuery } from "@/lib/network.queries";
-import { carrierStatus, combineStatus } from "@/lib/attenuation";
+import { networkQuery, zabbixQuery } from "@/lib/network.queries";
 import { pathDistance } from "@/lib/network.types";
-import { filterNetwork, type MapKind } from "@/lib/map-layout";
+import { dwdmSiteSwitches, filterNetwork, type MapKind } from "@/lib/map-layout";
 import Brand from "@/components/Brand";
 import { Button } from "@/components/ui/button";
 
@@ -17,20 +16,9 @@ export default function MapPage({ kind }: { kind: MapKind }) {
   const net = filterNetwork(all, kind);
   const [channelId, setChannelId] = useState<number | null>(null);
   const { data: zbxRaw } = useQuery(zabbixQuery);
-  const { data: att } = useQuery({ ...attenuationQuery, enabled: kind === "rota" });
-  // Route map: a link turns red/yellow from the port state or the switch's own Rx-power threshold.
-  const zbx = kind === "rota" && zbxRaw?.enabled && att
-    ? (() => {
-        const own = (id: number) => combineStatus(zbxRaw.byLink?.[String(id)], att.byLink[String(id)]);
-        const nm = (id: number) => all.pops.find((p) => p.id === id)?.name.replace(/^sw-/, "") ?? "?";
-        return { ...zbxRaw, byLink: Object.fromEntries(net.links.flatMap((l) => {
-          const st = l.carriers
-            ? carrierStatus(l.carriers.map((c) => { const x = net.links.find((y) => y.id === c)!; return { label: `${nm(x.from_pop)} → ${nm(x.to_pop)}`, status: own(c) }; }))
-            : own(l.id);
-          return st ? [[String(l.id), st]] : [];
-        })) };
-      })()
-    : zbxRaw;
+  const zbx = zbxRaw;
+  // Switches at a DWDM site get a highlight ring, so attenuation hunts start where the DWDM passes.
+  const dwdmSites = kind === "sw" ? dwdmSiteSwitches(all.pops).map((p) => p.id) : [];
   const zc = { ok: 0, warn: 0, down: 0, unknown: 0 };
   if (zbx?.enabled) for (const p of net.pops) zc[zbx.byName[p.name]?.state ?? "unknown"]++;
   const ch = net.channels.find((c) => c.id === channelId);
@@ -50,7 +38,7 @@ export default function MapPage({ kind }: { kind: MapKind }) {
         <header className="flex flex-wrap items-center justify-between gap-2 bg-primary px-4 py-3 text-primary-foreground">
           <div>
             <Brand compact />
-            <h1 className="mt-2 text-xs font-semibold">{kind === "sw" ? "Rede IVI Telecom" : kind === "rota" ? "Rota DWDM nos switches" : "DWDM IVI Telecom"}</h1>
+            <h1 className="mt-2 text-xs font-semibold">{kind === "sw" ? "Rede IVI Telecom" : "DWDM IVI Telecom"}</h1>
             <p className="text-xs text-primary-foreground/75">
               {net.pops.length} POPs · {net.links.length} ligações
             </p>
@@ -63,10 +51,9 @@ export default function MapPage({ kind }: { kind: MapKind }) {
             </Button>
           </div>
         </header>
-        <nav aria-label="Mapas" className="grid grid-cols-3 gap-1 border-b p-2 text-xs">
+        <nav aria-label="Mapas" className="grid grid-cols-2 gap-1 border-b p-2 text-xs">
           <Link to="/" className={`rounded-md px-3 py-2 text-center ${kind === "sw" ? "bg-accent text-accent-foreground" : "text-muted-foreground hover:bg-muted"}`}>Switches</Link>
           <Link to="/dwdm" className={`rounded-md px-3 py-2 text-center ${kind === "dwdm" ? "bg-accent text-accent-foreground" : "text-muted-foreground hover:bg-muted"}`}>DWDM Padtec / ECI / Parks</Link>
-          <Link to="/rota" className={`rounded-md px-3 py-2 text-center ${kind === "rota" ? "bg-accent text-accent-foreground" : "text-muted-foreground hover:bg-muted"}`}>Rota DWDM nos switches</Link>
         </nav>
         {zbx?.enabled && (
           <div className="border-b px-4 py-2 text-xs">
@@ -83,10 +70,8 @@ export default function MapPage({ kind }: { kind: MapKind }) {
           </div>
         )}
         <div className="flex-1 overflow-auto p-3">
-          {kind === "rota" && <div aria-label="Atenuação" className="mb-3 flex flex-wrap gap-3 border-b pb-3 text-xs text-muted-foreground">
-            <span className="flex items-center gap-1"><span className="h-1 w-5 bg-destructive" /> Porta caída ou sinal abaixo do limite</span>
-            <span className="flex items-center gap-1"><span className="h-1 w-5 bg-standby" /> Atenuado (até 3 dB do limite)</span>
-            {att?.error && <span className="text-destructive">{att.error}</span>}
+          {kind === "sw" && <div aria-label="Rota DWDM" className="mb-3 flex flex-wrap gap-3 border-b pb-3 text-xs text-muted-foreground">
+            <span className="flex items-center gap-2"><span className="inline-block h-3 w-3 rounded-full border-[3px] border-dwdm-route bg-online" /> Switch por onde passa o DWDM ({dwdmSites.length})</span>
           </div>}
           {kind === "dwdm" && <div aria-label="Estado das ligações" className="mb-3 flex flex-wrap gap-3 border-b pb-3 text-xs text-muted-foreground">
             <span className="flex items-center gap-1"><span className="h-1 w-5 bg-destructive" /> Falha confirmada</span>
@@ -138,7 +123,7 @@ export default function MapPage({ kind }: { kind: MapKind }) {
         )}
         <ClientOnly fallback={<div className="h-full w-full bg-muted" />}>
           <Suspense fallback={<div className="h-full w-full bg-muted" />}>
-            <NetworkMap key={kind} kind={kind} network={net} channelId={channelId} zabbix={zbx} />
+            <NetworkMap key={kind} kind={kind} network={net} channelId={channelId} zabbix={zbx} dwdmSites={dwdmSites} />
           </Suspense>
         </ClientOnly>
       </main>

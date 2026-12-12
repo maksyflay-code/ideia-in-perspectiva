@@ -13,7 +13,6 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as AdminRouteImport } from './routes/admin'
 import { Route as DwdmRouteImport } from './routes/dwdm'
 import { Route as LoginRouteImport } from './routes/login'
-import { Route as RotaRouteImport } from './routes/rota'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -35,25 +34,18 @@ const LoginRoute = LoginRouteImport.update({
   path: '/login',
   getParentRoute: () => rootRouteImport,
 } as any)
-const RotaRoute = RotaRouteImport.update({
-  id: '/rota',
-  path: '/rota',
-  getParentRoute: () => rootRouteImport,
-} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/admin': typeof AdminRoute
   '/dwdm': typeof DwdmRoute
   '/login': typeof LoginRoute
-  '/rota': typeof RotaRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/admin': typeof AdminRoute
   '/dwdm': typeof DwdmRoute
   '/login': typeof LoginRoute
-  '/rota': typeof RotaRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -61,14 +53,13 @@ export interface FileRoutesById {
   '/admin': typeof AdminRoute
   '/dwdm': typeof DwdmRoute
   '/login': typeof LoginRoute
-  '/rota': typeof RotaRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/admin' | '/dwdm' | '/login' | '/rota'
+  fullPaths: '/' | '/admin' | '/dwdm' | '/login'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/admin' | '/dwdm' | '/login' | '/rota'
-  id: '__root__' | '/' | '/admin' | '/dwdm' | '/login' | '/rota'
+  to: '/' | '/admin' | '/dwdm' | '/login'
+  id: '__root__' | '/' | '/admin' | '/dwdm' | '/login'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -76,7 +67,6 @@ export interface RootRouteChildren {
   AdminRoute: typeof AdminRoute
   DwdmRoute: typeof DwdmRoute
   LoginRoute: typeof LoginRoute
-  RotaRoute: typeof RotaRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -109,13 +99,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof LoginRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/rota': {
-      id: '/rota'
-      path: '/rota'
-      fullPath: '/rota'
-      preLoaderRoute: typeof RotaRouteImport
-      parentRoute: typeof rootRouteImport
-    }
   }
 }
 
@@ -124,7 +107,6 @@ const rootRouteChildren: RootRouteChildren = {
   AdminRoute: AdminRoute,
   DwdmRoute: DwdmRoute,
   LoginRoute: LoginRoute,
-  RotaRoute: RotaRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
