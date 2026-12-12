@@ -254,3 +254,40 @@ export async function listDwdmItems(kind: DwdmKind): Promise<DiscoveryItem[]> {
   }) as DiscoveryItem[];
 }
 
+
+/** Switch-port Rx vs the module's own low threshold, matched by host + interface name. */
+export async function getAttenuation(links: Link[]) {
+  const { attenuationStatus, interfacePrefix } = await import("@/lib/attenuation");
+  const c = cfg();
+  const byLink: Record<string, LinkStatus> = {};
+  const low: import("@/lib/attenuation").LowPort[] = [];
+  const first = (l: Link) => l.zabbix_item.trim().split(",")[0]?.trim() ?? "";
+  const ids = links.map(first).filter((x) => /^\d+$/.test(x));
+  if (!c || !ids.length) return { byLink, low };
+  const ports = (await call(c, "item.get", { output: ["itemid", "hostid", "name"], itemids: ids, selectHosts: ["host"] })) as { itemid: string; hostid: string; name: string; hosts?: { host: string }[] }[];
+  const hostids = [...new Set(ports.map((p) => p.hostid))];
+  if (!hostids.length) return { byLink, low };
+  const optical = (await call(c, "item.get", {
+    output: ["hostid", "name", "key_", "lastvalue", "lastclock"], hostids,
+    search: { key_: ["laneRxPower", "optMdlRxSignalLow"] }, searchByAny: true, filter: { status: 0 },
+  })) as { hostid: string; name: string; key_: string; lastvalue: string; lastclock: string }[];
+  const readings = new Map<string, { rx?: string; threshold?: string; clock?: string }>();
+  for (const o of optical) {
+    const k = o.hostid + "|" + interfacePrefix(o.name);
+    const r = readings.get(k) ?? {};
+    if (o.key_.startsWith("laneRxPower")) { r.rx = o.lastvalue; r.clock = o.lastclock; } else r.threshold = o.lastvalue;
+    readings.set(k, r);
+  }
+  const byId = new Map(ports.map((p) => [p.itemid, p]));
+  for (const l of links) {
+    const p = byId.get(first(l));
+    if (!p) continue;
+    const r = readings.get(p.hostid + "|" + interfacePrefix(p.name));
+    const st = attenuationStatus(r);
+    if (!st) continue;
+    byLink[String(l.id)] = st;
+    if (st.state === "down" || st.state === "degraded")
+      low.push({ linkId: l.id, host: p.hosts?.[0]?.host ?? "", port: p.name.replace(/:[^:]*$/, "").trim(), rx: Number(r?.rx), threshold: Number(r?.threshold), state: st.state });
+  }
+  return { byLink, low };
+}

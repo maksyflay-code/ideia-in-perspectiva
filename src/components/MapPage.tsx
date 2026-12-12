@@ -3,7 +3,8 @@ import { useQuery, useQueryClient, useSuspenseQuery } from "@tanstack/react-quer
 import { PanelLeftClose, PanelLeftOpen } from "lucide-react";
 import { logout } from "@/lib/network.functions";
 import { lazy, Suspense, useState } from "react";
-import { networkQuery, zabbixQuery } from "@/lib/network.queries";
+import { attenuationQuery, networkQuery, zabbixQuery } from "@/lib/network.queries";
+import { combineStatus, sortLowPorts } from "@/lib/attenuation";
 import { pathDistance } from "@/lib/network.types";
 import { dwdmSiteSwitches, filterNetwork, type MapKind } from "@/lib/map-layout";
 import Brand from "@/components/Brand";
@@ -16,7 +17,11 @@ export default function MapPage({ kind }: { kind: MapKind }) {
   const net = filterNetwork(all, kind);
   const [channelId, setChannelId] = useState<number | null>(null);
   const { data: zbxRaw } = useQuery(zabbixQuery);
-  const zbx = zbxRaw;
+  // Switch map: port Rx near/below its own threshold colors the line (a down port still wins).
+  const { data: att } = useQuery({ ...attenuationQuery, enabled: kind === "sw" });
+  const zbx = kind === "sw" && zbxRaw?.enabled && att ? { ...zbxRaw, byLink: Object.fromEntries(net.links.map((l) => [String(l.id), combineStatus(zbxRaw.byLink?.[String(l.id)], att.byLink[String(l.id)])]).filter((e) => e[1])) } : zbxRaw;
+  const low = kind === "sw" && att ? sortLowPorts(att.low).filter((x) => net.links.some((l) => l.id === x.linkId)) : [];
+  const [focus, setFocus] = useState<{ lng: number; lat: number; key: number } | null>(null);
   // Switches at a DWDM site get a highlight ring, so attenuation hunts start where the DWDM passes.
   const dwdmSites = kind === "sw" ? dwdmSiteSwitches(all.pops).map((p) => p.id) : [];
   const zc = { ok: 0, warn: 0, down: 0, unknown: 0 };
@@ -72,7 +77,33 @@ export default function MapPage({ kind }: { kind: MapKind }) {
         <div className="flex-1 overflow-auto p-3">
           {kind === "sw" && <div aria-label="Rota DWDM" className="mb-3 flex flex-wrap gap-3 border-b pb-3 text-xs text-muted-foreground">
             <span className="flex items-center gap-2"><span className="inline-block h-3 w-3 rounded-full border-[3px] border-dwdm-route bg-online" /> Switch por onde passa o DWDM ({dwdmSites.length})</span>
+            <span className="flex items-center gap-1"><span className="h-1 w-5 bg-standby" /> Luz perto do limite (até 3 dB)</span>
+            <span className="flex items-center gap-1"><span className="h-1 w-5 bg-destructive" /> Caída ou luz abaixo do limite</span>
           </div>}
+          {kind === "sw" && att && (
+            <section aria-label="Portas com sinal baixo" className="mb-3 border-b pb-3">
+              <p className="mb-2 px-1 font-mono text-[11px] uppercase tracking-wider text-muted-foreground">Portas com sinal baixo ({low.length})</p>
+              {att.error && <p className="px-1 text-xs text-destructive">{att.error}</p>}
+              {!att.error && !low.length && <p className="px-1 text-xs text-muted-foreground">Nenhuma porta perto do limite.</p>}
+              {low.map((x) => {
+                const l = net.links.find((k) => k.id === x.linkId)!;
+                const a = net.pops.find((p) => p.id === l.from_pop), b = net.pops.find((p) => p.id === l.to_pop);
+                const onDwdm = dwdmSites.includes(l.from_pop) || dwdmSites.includes(l.to_pop);
+                return (
+                  <button key={x.linkId} onClick={() => a && b && setFocus({ lng: (a.lng + b.lng) / 2, lat: (a.lat + b.lat) / 2, key: Date.now() })}
+                    className="mb-1 w-full rounded-md border px-2 py-1.5 text-left text-xs hover:bg-muted">
+                    <span className="flex items-center gap-2">
+                      <span className={`inline-block h-2 w-2 shrink-0 rounded-full ${x.state === "down" ? "bg-destructive" : "bg-standby"}`} />
+                      <span className="min-w-0 truncate font-medium">{a?.name.replace(/^sw-/, "")} ↔ {b?.name.replace(/^sw-/, "")}</span>
+                      {onDwdm && <span className="ml-auto shrink-0 rounded border border-dwdm-route px-1 text-[10px] text-dwdm-route">DWDM</span>}
+                    </span>
+                    <span className="block truncate text-muted-foreground">{x.host} · {x.port}</span>
+                    <span className="block font-mono">Rx {x.rx.toFixed(1)} · limite {x.threshold.toFixed(1)} · folga {(x.rx - x.threshold).toFixed(1)} dB</span>
+                  </button>
+                );
+              })}
+            </section>
+          )}
           {kind === "dwdm" && <div aria-label="Estado das ligações" className="mb-3 flex flex-wrap gap-3 border-b pb-3 text-xs text-muted-foreground">
             <span className="flex items-center gap-1"><span className="h-1 w-5 bg-destructive" /> Falha confirmada</span>
             <span className="flex items-center gap-1"><span className="h-1 w-5 bg-standby" /> Alarme nas duas pontas</span>
@@ -123,7 +154,7 @@ export default function MapPage({ kind }: { kind: MapKind }) {
         )}
         <ClientOnly fallback={<div className="h-full w-full bg-muted" />}>
           <Suspense fallback={<div className="h-full w-full bg-muted" />}>
-            <NetworkMap key={kind} kind={kind} network={net} channelId={channelId} zabbix={zbx} dwdmSites={dwdmSites} />
+            <NetworkMap key={kind} kind={kind} network={net} channelId={channelId} zabbix={zbx} dwdmSites={dwdmSites} focus={focus} />
           </Suspense>
         </ClientOnly>
       </main>

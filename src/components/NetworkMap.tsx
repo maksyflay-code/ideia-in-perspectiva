@@ -111,6 +111,7 @@ export default function NetworkMap({
   channelId,
   zabbix,
   dwdmSites = [],
+  focus,
 }: {
   network: Network;
   channelId: number | null;
@@ -118,12 +119,18 @@ export default function NetworkMap({
   kind?: "sw" | "dwdm";
   /** Switch POP ids colocated with a DWDM site; they get a highlight ring. */
   dwdmSites?: number[];
+  /** Fly here when it changes (e.g. picked from the low-signal list). */
+  focus?: { lng: number; lat: number; key: number } | null;
 }) {
   const el = useRef<HTMLDivElement>(null);
   const map = useRef<maplibregl.Map | null>(null);
   const [error, setError] = useState<string | null>(null);
   const latest = useRef({ network, channelId, zabbix, dwdmSites });
   latest.current = { network, channelId, zabbix, dwdmSites };
+
+  useEffect(() => {
+    if (focus) map.current?.flyTo({ center: [focus.lng, focus.lat], zoom: 10, duration: 900 });
+  }, [focus]);
 
   useEffect(() => {
     if (!el.current) return;

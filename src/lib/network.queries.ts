@@ -9,3 +9,5 @@ export const zabbixQuery = queryOptions({
   queryFn: () => getZabbixStatus(),
   refetchInterval: 60000,
 });
+import { getAttenuationStatus } from "./network.functions";
+export const attenuationQuery = queryOptions({ queryKey: ["attenuation"], queryFn: () => getAttenuationStatus(), refetchInterval: 60000 });

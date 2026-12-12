@@ -53,4 +53,4 @@ use the editor.
 - Alarm advice: local pure lookup, no external AI.
 - Padtec without Line Loss may use padtec_spvl (SFP-down/timeout IDs, 1=alarm).
 - Same-pair links offset; 2-id OLP = one route; notes in popups.
-- Switch map rings DWDM-site switches (dwdmSiteSwitches) with --dwdm-route, keeping Zabbix fill; no status inferred. /rota map removed by owner.
+- Switch map: DWDM-site rings; links = worst of port and Rx vs threshold (attenuation.ts). /rota removed.
