@@ -54,3 +54,4 @@ use the editor.
 - Padtec without Line Loss may use padtec_spvl (SFP-down/timeout IDs, 1=alarm).
 - Same-pair links offset; 2-id OLP = one route; notes in popups.
 - Switch map: DWDM-site rings; links = worst of port and Rx vs threshold (attenuation.ts). /rota removed.
+- Map camera fits on initial load or explicit channel change only; data refreshes must not override list/search focus.

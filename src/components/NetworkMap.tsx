@@ -127,6 +127,8 @@ export default function NetworkMap({
   const [error, setError] = useState<string | null>(null);
   const latest = useRef({ network, channelId, zabbix, dwdmSites });
   latest.current = { network, channelId, zabbix, dwdmSites };
+  const latestFocus = useRef(focus);
+  latestFocus.current = focus;
 
   useEffect(() => {
     if (focus) map.current?.flyTo({ center: [focus.lng, focus.lat], zoom: 10, duration: 900 });
@@ -326,7 +328,9 @@ export default function NetworkMap({
          (m.getSource("secondary") as maplibregl.GeoJSONSource).setData(d.secondary);
          if (!motion.matches) updateBolts(performance.now());
       });
-      fit(m, latest.current.network, latest.current.channelId);
+      const target = latestFocus.current;
+      if (target) m.flyTo({ center: [target.lng, target.lat], zoom: 10, duration: 900 });
+      else fit(m, latest.current.network, latest.current.channelId);
       updateMotion();
     });
     return () => {
@@ -344,8 +348,13 @@ export default function NetworkMap({
     (m.getSource("pops") as maplibregl.GeoJSONSource).setData(d.pops);
     (m.getSource("primary") as maplibregl.GeoJSONSource).setData(d.primary);
     (m.getSource("secondary") as maplibregl.GeoJSONSource).setData(d.secondary);
-    fit(m, network, channelId);
   }, [network, channelId]);
+
+  // Reframe only for an explicit channel change, never for a data refresh or list click.
+  useEffect(() => {
+    const m = map.current;
+    if (m?.getSource("pops")) fit(m, latest.current.network, channelId);
+  }, [channelId]);
 
   useEffect(() => {
     const m = map.current;

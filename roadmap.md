@@ -1,4 +1,6 @@
 # Tarefas
+- [x] Trocar o título para “Portas com sinal alto” sem inverter as regras ópticas e impedir que atualização da rede desfaça a aproximação da lista.
+- [x] Conferir clique e título no navegador com leituras simuladas: aproxima o trecho no zoom 10; 21 testes passaram e compilação sem erros. Leituras reais dependem da atualização da VM.
 - [x] Preparar ação admin para os sete agregados Internet/IX confirmados, validar host/item/porta ao vivo e preservar Clientes.
 - [x] Acrescentar gráfico e medidores de download/upload no mapa SW, com grupos internet/IX e clientes confirmados no Admin; totais separados e seleção explícita para excluir transporte e duplicação de LAG.
 - [ ] Confirmar portas e conferir tráfego real na VM; Zabbix só acessível na rede do usuário, seleção ainda não confirmada e login da prévia não concluiu.

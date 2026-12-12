@@ -2,7 +2,7 @@ import { Link, ClientOnly, useNavigate } from "@tanstack/react-router";
 import { useQuery, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 import { PanelLeftClose, PanelLeftOpen } from "lucide-react";
 import { logout } from "@/lib/network.functions";
-import { lazy, Suspense, useState } from "react";
+import { lazy, Suspense, useMemo, useState } from "react";
 import { attenuationQuery, networkQuery, zabbixQuery } from "@/lib/network.queries";
 import { combineStatus, sortLowPorts } from "@/lib/attenuation";
 import { pathDistance } from "@/lib/network.types";
@@ -14,7 +14,7 @@ const NetworkMap = lazy(() => import("@/components/NetworkMap"));
 
 export default function MapPage({ kind }: { kind: MapKind }) {
   const { data: all } = useSuspenseQuery(networkQuery);
-  const net = filterNetwork(all, kind);
+  const net = useMemo(() => filterNetwork(all, kind), [all, kind]);
   const [channelId, setChannelId] = useState<number | null>(null);
   const { data: zbxRaw } = useQuery(zabbixQuery);
   // Switch map: port Rx near/below its own threshold colors the line (a down port still wins).
@@ -81,8 +81,8 @@ export default function MapPage({ kind }: { kind: MapKind }) {
             <span className="flex items-center gap-1"><span className="h-1 w-5 bg-destructive" /> Caída ou luz abaixo do limite</span>
           </div>}
           {kind === "sw" && att && (
-            <section aria-label="Portas com sinal baixo" className="mb-3 border-b pb-3">
-              <p className="mb-2 px-1 font-mono text-[11px] uppercase tracking-wider text-muted-foreground">Portas com sinal baixo ({low.length})</p>
+            <section aria-label="Portas com sinal alto" className="mb-3 border-b pb-3">
+              <p className="mb-2 px-1 font-mono text-[11px] uppercase tracking-wider text-muted-foreground">Portas com sinal alto ({low.length})</p>
               {att.error && <p className="px-1 text-xs text-destructive">{att.error}</p>}
               {!att.error && !low.length && <p className="px-1 text-xs text-muted-foreground">Nenhuma porta perto do limite.</p>}
               {low.map((x) => {

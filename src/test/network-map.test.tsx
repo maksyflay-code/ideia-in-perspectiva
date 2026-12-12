@@ -11,6 +11,8 @@ const mock = vi.hoisted(() => ({
   images: {} as Record<string, boolean>,
   paints: vi.fn(),
   styleLoaded: true,
+  fits: vi.fn(),
+  flights: vi.fn(),
 }));
 vi.mock("maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url", () => ({ default: "worker" }));
 vi.mock("maplibre-gl", () => ({
@@ -31,7 +33,8 @@ vi.mock("maplibre-gl", () => ({
     isStyleLoaded() { return mock.styleLoaded; }
     project([lng, lat]: number[]) { return { x: (lng ?? 0) * 10000, y: (lat ?? 0) * 10000 }; }
     unproject([x, y]: number[]) { return { lng: (x ?? 0) / 10000, lat: (y ?? 0) / 10000 }; }
-    fitBounds() {}
+    fitBounds(...args: any[]) { mock.fits(...args); }
+    flyTo(...args: any[]) { mock.flights(...args); }
     remove() {}
   },
   LngLatBounds: class { extend() {} },
@@ -55,8 +58,26 @@ describe("Equipamentos sobrepostos", () => {
     vi.restoreAllMocks();
     mock.handlers = {}; mock.sources = {}; mock.html = ""; mock.layers = {}; mock.images = {}; mock.paints.mockClear();
     mock.styleLoaded = true;
+    mock.fits.mockClear(); mock.flights.mockClear();
     vi.stubGlobal("matchMedia", () => ({ matches: false, addEventListener() {}, removeEventListener() {} }));
     vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(null);
+  });
+  it("mantém a aproximação da lista mesmo ao receber uma nova referência de rede", () => {
+    const view = render(<NetworkMap network={network} channelId={null} />);
+    act(() => mock.handlers["load"]?.());
+    mock.fits.mockClear();
+    const focus = { lng: -39.5, lat: -12.2, key: 1 };
+    view.rerender(<NetworkMap network={{ ...network }} channelId={null} focus={focus} />);
+    expect(mock.flights).toHaveBeenCalledWith({ center: [-39.5, -12.2], zoom: 10, duration: 900 });
+    expect(mock.fits).not.toHaveBeenCalled();
+    view.rerender(<NetworkMap network={{ ...network }} channelId={null} focus={focus} />);
+    expect(mock.fits).not.toHaveBeenCalled();
+  });
+  it("aplica o destino escolhido antes de terminar o carregamento do mapa", () => {
+    render(<NetworkMap network={network} channelId={null} focus={{ lng: -39.5, lat: -12.2, key: 1 }} />);
+    act(() => mock.handlers["load"]?.());
+    expect(mock.flights).toHaveBeenLastCalledWith({ center: [-39.5, -12.2], zoom: 10, duration: 900 });
+    expect(mock.fits).not.toHaveBeenCalled();
   });
   it("mostra switch, Padtec e ECI da mesma cidade como pontos separados", () => {
     const net = { ...network, pops: [...network.pops, { ...network.pops[0], id: 3, name: "eci-jacuipe" }] } as Network;
