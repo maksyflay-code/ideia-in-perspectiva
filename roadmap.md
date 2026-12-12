@@ -1,4 +1,5 @@
 # Tarefas
+- [x] Exibir distância pelas coordenadas nos popups SW e DWDM, diferenciada da distância cadastrada; 21 testes passaram e clique conferido nos dois mapas com dados simulados. Dados reais dependem da atualização da VM.
 - [x] Trocar o título para “Portas com sinal alto” sem inverter as regras ópticas e impedir que atualização da rede desfaça a aproximação da lista.
 - [x] Conferir clique e título no navegador com leituras simuladas: aproxima o trecho no zoom 10; 21 testes passaram e compilação sem erros. Leituras reais dependem da atualização da VM.
 - [x] Preparar ação admin para os sete agregados Internet/IX confirmados, validar host/item/porta ao vivo e preservar Clientes.

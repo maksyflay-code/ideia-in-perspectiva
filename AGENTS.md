@@ -55,3 +55,4 @@ use the editor.
 - Same-pair links offset; 2-id OLP = one route; notes in popups.
 - Switch map: DWDM-site rings; links = worst of port and Rx vs threshold (attenuation.ts). /rota removed.
 - Map camera fits on initial load or explicit channel change only; data refreshes must not override list/search focus.
+- Map link distances use saved coordinates via map-distance.ts and say straight-line; keep registered cable distances separate to avoid claiming a physical route.

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { searchPops } from "@/lib/pop-search";
+import { coordinateDistanceKm, mapDistanceDescription } from "@/lib/map-distance";
 import * as maplibregl from "maplibre-gl";
 import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url";
 import type { Network } from "@/lib/network.types";
@@ -54,7 +55,7 @@ function buildData(net: Network, channelId: number | null, z?: ZabbixStatus, m?:
         const state = linkVisualState(l, z, { from, to });
         return [{
         type: "Feature" as const,
-         properties: { id: l.id, km: l.distance_km, state, dwdm: isDwdmLink(from, to), flowing: state === "up" || state === "unmonitored", offset: offsetOf(l), routeLabel: l.monitor_kind === "olp_power" ? (l.notes?.trim() ?? "") : "", routeLabelOffset: [0, offsetOf(l) / 7] },
+         properties: { id: l.id, km: coordinateDistanceKm(from, to) ?? null, state, dwdm: isDwdmLink(from, to), flowing: state === "up" || state === "unmonitored", offset: offsetOf(l), routeLabel: l.monitor_kind === "olp_power" ? (l.notes?.trim() ?? "") : "", routeLabelOffset: [0, offsetOf(l) / 7] },
         geometry: {
           type: "LineString" as const,
           coordinates: [
@@ -291,7 +292,7 @@ export default function NetworkMap({
         const labels = { up: link.monitor_kind === "padtec_loss" ? "Line sem alarme de perda de sinal" : link.monitor_kind === "padtec_spvl" ? "Canal de supervisão ativo" : "Porta ativa", down: "Ligação caída", unknown: "Estado indisponível", unmonitored: "Ligação cadastrada · sem monitoramento", suspect: "Alarme nas duas pontas · falha do trecho não confirmada", degraded: link.monitor_kind === "olp_power" ? "Uma rota da proteção caída · tráfego pela outra" : "Sinal óptico atenuado" };
         const message = current.zabbix?.byLink?.[String(id)]?.message;
         new maplibregl.Popup({ offset: 12 }).setLngLat(e.lngLat)
-          .setHTML(`<strong>${escapeHtml(from)} ↔ ${escapeHtml(to)}</strong><br/>${link.distance_km} km<br/>${labels[state]}${message && message !== labels[state] ? `<br/>${escapeHtml(message)}` : ""}${link.notes?.trim() ? `<br/><strong>${escapeHtml(link.notes.trim())}</strong>` : ""}`).addTo(m);
+          .setHTML(`<strong>${escapeHtml(from)} ↔ ${escapeHtml(to)}</strong><br/>${mapDistanceDescription(fromPop, toPop)}${link.distance_km > 0 ? `<br/>Distância cadastrada: ${link.distance_km.toLocaleString("pt-BR")} km` : ""}<br/>${labels[state]}${message && message !== labels[state] ? `<br/>${escapeHtml(message)}` : ""}${link.notes?.trim() ? `<br/><strong>${escapeHtml(link.notes.trim())}</strong>` : ""}`).addTo(m);
       };
       m.on("click", "links", showLink);
       m.on("mouseenter", "links", () => (m.getCanvas().style.cursor = "pointer"));

@@ -31,6 +31,7 @@ vi.mock("maplibre-gl", () => ({
     setPaintProperty(...args: any[]) { mock.paints(...args); }
     getSource(id: string) { return mock.sources[id]; }
     isStyleLoaded() { return mock.styleLoaded; }
+    queryRenderedFeatures() { return []; }
     project([lng, lat]: number[]) { return { x: (lng ?? 0) * 10000, y: (lat ?? 0) * 10000 }; }
     unproject([x, y]: number[]) { return { lng: (x ?? 0) / 10000, lat: (y ?? 0) / 10000 }; }
     fitBounds(...args: any[]) { mock.fits(...args); }
@@ -78,6 +79,20 @@ describe("Equipamentos sobrepostos", () => {
     act(() => mock.handlers["load"]?.());
     expect(mock.flights).toHaveBeenLastCalledWith({ center: [-39.5, -12.2], zoom: 10, duration: 900 });
     expect(mock.fits).not.toHaveBeenCalled();
+  });
+  it.each(["sw-", "padtec-"])("popup %s usa coordenadas originais e preserva distância cadastrada", (prefix) => {
+    const net: Network = { pops: [
+      { id: 1, name: `${prefix}a`, city: "A", lat: 0, lng: 0, notes: "" },
+      { id: 2, name: `${prefix}b`, city: "B", lat: 0, lng: 1, notes: "" },
+    ], links: [{ id: 1, from_pop: 1, to_pop: 2, distance_km: 22, zabbix_host: "", zabbix_item: "" }], channels: [] };
+    const saved = JSON.stringify(net);
+    render(<NetworkMap network={net} channelId={null} />);
+    act(() => mock.handlers["load"]?.());
+    act(() => mock.handlers["click:links"]?.({ point: {}, lngLat: { lng: 0.5, lat: 0 }, features: [{ properties: { id: 1 } }] }));
+    expect(mock.html).toContain("111,2 km em linha reta");
+    expect(mock.html).toContain("Distância cadastrada: 22 km");
+    expect(mock.sources["links"].data.features[0].properties.km).toBeCloseTo(111.195, 3);
+    expect(JSON.stringify(net)).toBe(saved);
   });
   it("mostra switch, Padtec e ECI da mesma cidade como pontos separados", () => {
     const net = { ...network, pops: [...network.pops, { ...network.pops[0], id: 3, name: "eci-jacuipe" }] } as Network;
