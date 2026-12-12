@@ -21,7 +21,7 @@ export function mapLabel(name: string) {
 }
 
 /** Screen-only displacement; both markers and fiber paths use these positions. */
-export function displayPositions(pops: Pop[], camera?: Camera) {
+export function displayPositions(pops: Pop[], camera?: Camera, merge = false) {
   const positions = new Map(pops.map((p) => [p.id, [p.lng, p.lat] as [number, number]]));
   if (!camera) return positions;
   const groups: Pop[][] = [];
@@ -43,6 +43,12 @@ export function displayPositions(pops: Pop[], camera?: Camera) {
     const cx = points.reduce((n, p) => n + p.x, 0) / points.length;
     const cy = points.reduce((n, p) => n + p.y, 0) / points.length;
     // Side by side, 24px apart, so each equipment keeps its own Zabbix color.
+    // Switch map: colocated equipment shares one dot; its popup lists every member's alerts.
+    if (merge) {
+      const at = camera.unproject([cx, cy]);
+      for (const pop of group) positions.set(pop.id, [at.lng, at.lat]);
+      continue;
+    }
     const sorted = [...group].sort((a, b) => equipmentType(a.name).localeCompare(equipmentType(b.name)) || a.name.localeCompare(b.name));
     sorted.forEach((pop, i) => {
       const at = camera.unproject([cx + (i - (sorted.length - 1) / 2) * 24, cy]);

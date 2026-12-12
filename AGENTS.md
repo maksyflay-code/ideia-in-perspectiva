@@ -30,7 +30,7 @@ use the editor.
 <!-- LOVABLE:END -->
 
 ## Project rules
-- Map points within 22 screen pixels are spread side by side (24px apart) around their screen centroid so each equipment keeps its own Zabbix color; links attach to the display position without altering saved coordinates.
+- Same-site (~3 km) points within 22px: DWDM map spreads them 24px apart (own Zabbix color); switch map merges into one worst-state dot (popup lists members); links attach to display positions, saved coordinates untouched.
 - Self-hosted on a Proxmox VM via Docker (NITRO_PRESET=node-server); never depend on Lovable Cloud or other hosted backends.
 - Storage is SQLite via Node's built-in `node:sqlite` in `src/server/db.server.ts`, imported dynamically so the Worker bundle never resolves it; schema is created with CREATE TABLE IF NOT EXISTS on startup.
 - Auth: one admin (ADMIN_USER/ADMIN_PASSWORD) plus map viewers from MAP_USERS env (user:pass list, kept in the VM .env, never in git), sharing an HMAC-signed httpOnly cookie carrying the role; map reads call requireViewer(), every mutating server function calls requireAdmin().
@@ -40,8 +40,8 @@ use the editor.
 - Link animation uses a filtered MapLibre dash layer with reduced-motion support: unmonitored links have decorative channel-colored animation, confirmed up links animate in the online color, and monitored unknown/down links stay static; a topmost red failure layer overrides channel colors so decoration never replaces a confirmed failure.
 - Update live map sources whenever they exist, without gating on isStyleLoaded(); pending tile loads must not discard Zabbix status updates.
 - Identify DWDM endpoints by padtec-/eci-/dci-datacom- names (Datacom on DWDM map avoids duplicate lines) and show their links with green lines and moving canvas lightning symbols; both maps use the same link width, decoration never establishes capacity or status, monitored unknown/down stop bolts, confirmed failure stays topmost red, and reduced motion hides bolts.
-- Render equipment markers with native MapLibre circle layers using status tokens; this preserves live colors, grouping and popup hit targets without image downloads.
-- Brand assets are served locally; map popup tokens stay isolated from the panel theme.
+- Markers are native MapLibre circle layers with status tokens (live colors, grouping, hit targets, no images).
+- Brand assets local; map popup tokens isolated from panel theme.
 - DWDM markers use separate online/down color tokens from switches while preserving Zabbix states and neutral unknown styling, so equipment types remain distinguishable without implying a new monitoring rule.
 - Labels use collision-aware anchors to keep nearby cities legible; switches drop `sw-`, DWDM keeps brand/site on separate lines, and popups retain technical names for Zabbix matching.
 - DWDM bulk imports query all current items on the VM through admin-only functions and use a browser-safe discovery helper; require explicit destination/physical-segment confirmation, retain unresolved OSC/Line references, and never infer Padtec polarity or OSC traffic status because circuit names do not prove adjacency.
@@ -50,7 +50,7 @@ use the editor.
 - Confirmed ECI branches use dedicated admin actions with live OSC validation and transactional undirected deduplication, preserving the ring and existing monitoring so a spur never rewires unrelated segments.
 - Padtec ring segments come from a browser-safe fixed planner of admin-supplied OSC dashboard segments; import is admin-only, all-or-nothing when a site is missing/ambiguous, deduplicates undirected pairs, and creates links unmonitored.
 - Single-switch imports are explicit admin actions in dynamically loaded SQLite services; preserve existing POPs and leave unknown/operator endpoints in notes instead of inventing links, because a port label alone does not identify a map endpoint.
-- Alarm-to-segment advice is a local pure lookup, never an external AI call.
-- Padtec spans without Line Loss may use padtec_spvl (SPVL SFP-down item IDs, 1=alarm).
-- Same-pair links render offset; 2-id OLP = one route; links.notes shows in popups.
-- Switch map rings switches colocated (~3 km) with a DWDM site (dwdmSiteSwitches) in the --dwdm-route token, keeping the Zabbix fill color; this marks where the DWDM passes without inferring status. The separate /rota map was removed at the owner's request.
+- Alarm advice: local pure lookup, no external AI.
+- Padtec without Line Loss may use padtec_spvl (SFP-down/timeout IDs, 1=alarm).
+- Same-pair links offset; 2-id OLP = one route; notes in popups.
+- Switch map rings DWDM-site switches (dwdmSiteSwitches) with --dwdm-route, keeping Zabbix fill; no status inferred. /rota map removed by owner.

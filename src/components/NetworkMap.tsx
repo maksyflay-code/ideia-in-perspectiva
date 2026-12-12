@@ -33,7 +33,7 @@ function lineFeatures(path: number[], positions: Map<number, [number, number]>) 
 }
 
 function buildData(net: Network, channelId: number | null, z?: ZabbixStatus, m?: maplibregl.Map, dwdmSites: number[] = []) {
-  const positions = displayPositions(net.pops, m);
+  const positions = displayPositions(net.pops, m, net.pops.every((p) => equipmentType(p.name) === "sw"));
   const byId = new Map(net.pops.map((p) => [p.id, p]));
   // Parallel links between the same pair (e.g. two protected routes) get side offsets so both stay visible.
   const pairKey = (l: Network["links"][number]) => [l.from_pop, l.to_pop].sort((a, b) => a - b).join("-");
