@@ -66,8 +66,24 @@ async function open(): Promise<Db> {
       after_clock INTEGER,
       before_checked INTEGER NOT NULL DEFAULT 0
     );
+    CREATE TABLE IF NOT EXISTS outage_ports (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      outage_id INTEGER NOT NULL REFERENCES outages(id) ON DELETE CASCADE,
+      rx_itemid TEXT NOT NULL,
+      history_type INTEGER NOT NULL,
+      threshold REAL NOT NULL,
+      host TEXT NOT NULL DEFAULT '',
+      port TEXT NOT NULL DEFAULT '',
+      before_rx REAL,
+      before_clock INTEGER,
+      after_rx REAL,
+      after_clock INTEGER,
+      before_checked INTEGER NOT NULL DEFAULT 0,
+      UNIQUE(outage_id, rx_itemid)
+    );
     CREATE UNIQUE INDEX IF NOT EXISTS outages_one_open_per_link ON outages(link_id) WHERE recovered_at IS NULL;
     CREATE INDEX IF NOT EXISTS outages_recent ON outages(recovered_at DESC);
+    CREATE INDEX IF NOT EXISTS outage_ports_pending ON outage_ports(before_checked, outage_id);
   `);
   // Additive upgrade preserves every existing POP, channel and interface link.
   const columns = new Set((db.prepare("PRAGMA table_info(links)").all() as { name: string }[]).map((c) => c.name));

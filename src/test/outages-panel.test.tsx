@@ -17,7 +17,7 @@ const data: OutagesResult = {
   recovered: [{
     id: 1, linkId: 50, startedAt: 1000, recoveredAt: 1200, message: "Porta caída",
     before: { rx: -14, clock: 900 }, after: { rx: -11, clock: 1199 }, threshold: -20,
-    host: "sw-capimgrosso", port: "Interface MAIRI1-3",
+    host: "sw-capimgrosso", port: "Interface MAIRI1-3", ports: [],
   }],
 };
 
@@ -27,5 +27,21 @@ describe("Navegação pelos rompimentos", () => {
     const view = render(<OutagesPanel data={data} network={network} onFocus={onFocus} />);
     fireEvent.click(view.getByRole("button"));
     expect(onFocus).toHaveBeenCalledWith(-40.5, -11.5);
+  });
+
+  it("mostra antes e depois de MAIRI1, MAIRI2 e MAIRI3 separadamente", () => {
+    const recovered = data.recovered[0]!;
+    const ports = ["MAIRI1", "MAIRI2", "MAIRI3"].map((port, index) => ({
+      rxItemId: String(9000 + index), host: "sw-capimgrosso", port: `Interface ${port}`, threshold: -20,
+      before: { rx: -15 - index, clock: 900 }, after: { rx: -11 - index, clock: 1199 },
+    }));
+    const view = render(<OutagesPanel data={{ active: [], recovered: [{ ...recovered, ports }] }} network={network} onFocus={vi.fn()} />);
+    for (const port of ["Interface MAIRI1", "Interface MAIRI2", "Interface MAIRI3"]) {
+      expect(view.getByText(port)).toBeVisible();
+    }
+    expect(view.getAllByText("Antes da falha")).toHaveLength(3);
+    expect(view.getAllByText("Depois do reparo")).toHaveLength(3);
+    expect(view.getByText("-15,00 dBm")).toBeVisible();
+    expect(view.getByText("-13,00 dBm")).toBeVisible();
   });
 });

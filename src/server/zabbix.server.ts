@@ -255,15 +255,17 @@ export async function listDwdmItems(kind: DwdmKind): Promise<DiscoveryItem[]> {
 }
 
 
-/** Switch-port Rx vs the module's own low threshold, matched by host + interface name. */
+/** Switch-port Rx vs each module's own low threshold, including every physical member of a port group. */
 export async function getAttenuation(links: Link[]) {
-  const { attenuationStatus, interfacePrefix } = await import("@/lib/attenuation");
+  const { attenuationStatus, combineStatus, interfacePrefix } = await import("@/lib/attenuation");
   const c = cfg();
   const byLink: Record<string, LinkStatus> = {};
   const low: import("@/lib/attenuation").LowPort[] = [];
-  const samples: Record<string, import("@/lib/outages").RepairOpticalSample> = {};
-  const first = (l: Link) => l.zabbix_item.trim().split(",")[0]?.trim() ?? "";
-  const ids = links.map(first).filter((x) => /^\d+$/.test(x));
+  const samples: Record<string, import("@/lib/outages").RepairOpticalSample[]> = {};
+  const portIds = (l: Link) => [...new Set(l.monitor_kind === "interface_group"
+    ? interfaceGroupIds(l.zabbix_item) ?? []
+    : [l.zabbix_item.trim()])].filter((id) => /^\d+$/.test(id));
+  const ids = [...new Set(links.flatMap(portIds))];
   if (!c || !ids.length) return { byLink, low, samples };
   const ports = (await call(c, "item.get", { output: ["itemid", "hostid", "name"], itemids: ids, selectHosts: ["host"] })) as { itemid: string; hostid: string; name: string; hosts?: { host: string }[] }[];
   const hostids = [...new Set(ports.map((p) => p.hostid))];
@@ -286,21 +288,27 @@ export async function getAttenuation(links: Link[]) {
   }
   const byId = new Map(ports.map((p) => [p.itemid, p]));
   for (const l of links) {
-    const p = byId.get(first(l));
-    if (!p) continue;
-    const r = readings.get(p.hostid + "|" + interfacePrefix(p.name));
-    const host = p.hosts?.[0]?.host ?? "";
-    const port = p.name.replace(/:[^:]*$/, "").trim();
-    const rx = Number(r?.rx), threshold = Number(r?.threshold), clock = Number(r?.clock);
-    const historyType = r?.historyType;
-    if (r?.rxItemId && historyType !== undefined && Number.isFinite(rx) && Number.isFinite(threshold) && Number.isFinite(clock) && Number.isFinite(historyType)) {
-      samples[String(l.id)] = { rx, threshold, clock, rxItemId: r.rxItemId, historyType, host, port };
+    const linkSamples: import("@/lib/outages").RepairOpticalSample[] = [];
+    let combined: LinkStatus | undefined;
+    for (const id of portIds(l)) {
+      const p = byId.get(id);
+      if (!p) continue;
+      const r = readings.get(p.hostid + "|" + interfacePrefix(p.name));
+      const host = p.hosts?.[0]?.host ?? "";
+      const port = p.name.replace(/:[^:]*$/, "").trim();
+      const rx = Number(r?.rx), threshold = Number(r?.threshold), clock = Number(r?.clock);
+      const historyType = r?.historyType;
+      if (r?.rxItemId && historyType !== undefined && Number.isFinite(rx) && Number.isFinite(threshold) && Number.isFinite(clock) && Number.isFinite(historyType)) {
+        linkSamples.push({ rx, threshold, clock, rxItemId: r.rxItemId, historyType, host, port });
+      }
+      const st = attenuationStatus(r);
+      if (!st) continue;
+      combined = combineStatus(combined, st);
+      if (st.state === "down" || st.state === "degraded")
+        low.push({ linkId: l.id, host, port, rx, threshold, state: st.state });
     }
-    const st = attenuationStatus(r);
-    if (!st) continue;
-    byLink[String(l.id)] = st;
-    if (st.state === "down" || st.state === "degraded")
-      low.push({ linkId: l.id, host, port, rx, threshold, state: st.state });
+    if (linkSamples.length) samples[String(l.id)] = linkSamples;
+    if (combined) byLink[String(l.id)] = combined;
   }
   return { byLink, low, samples };
 }

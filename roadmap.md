@@ -1,4 +1,6 @@
 # Tarefas
+- [x] Comparar antes/depois em todas as portas físicas de grupos como Capim Grosso × Mairi, com histórico e leitura separados por item Rx; LAG não entra como porta óptica.
+- [ ] Conferir os valores reais de MAIRI1, MAIRI2 e MAIRI3 na VM após a atualização; o Zabbix real está disponível somente na rede do usuário.
 - [x] Criar Rompimentos nos dois mapas, persistir eventos por ligação, manter reparos recentes e comparar Rx real antes/depois; unknown não encerra, cabos paralelos ficam separados, navegação e apresentação conferidas com dados temporários removidos. Dados reais dependem da atualização da VM.
 - [x] Exibir distância pelas coordenadas nos popups SW e DWDM, diferenciada da distância cadastrada; 21 testes passaram e clique conferido nos dois mapas com dados simulados. Dados reais dependem da atualização da VM.
 - [x] Trocar o título para “Portas com sinal alto” sem inverter as regras ópticas e impedir que atualização da rede desfaça a aproximação da lista.

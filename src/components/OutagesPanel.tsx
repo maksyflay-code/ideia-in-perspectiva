@@ -56,7 +56,10 @@ export default function OutagesPanel({
         <div className="mt-3">
           <p className="mb-2 px-1 font-mono text-[11px] uppercase tracking-wider text-muted-foreground">Reparos recentes</p>
           {recovered.map(({ outage, from, to }) => {
-            const delta = repairDelta(outage.before, outage.after);
+            const ports = outage.ports.length ? outage.ports : [{
+              rxItemId: "", host: outage.host, port: outage.port, threshold: outage.threshold,
+              before: outage.before, after: outage.after,
+            }];
             return (
               <button
                 key={outage.id}
@@ -68,17 +71,24 @@ export default function OutagesPanel({
                   <span className="min-w-0 truncate font-medium">{name(from.name)} ↔ {name(to.name)}</span>
                 </span>
                 <span className="block text-online">Normalizado em {when(outage.recoveredAt ?? outage.startedAt)}</span>
-                <span className="mt-1 grid grid-cols-2 gap-2">
-                  <span>Antes da falha<br /><strong className="font-mono">{outage.before ? rx(outage.before.rx) : "Sem histórico"}</strong></span>
-                  <span>Depois do reparo<br /><strong className="font-mono">{outage.after ? rx(outage.after.rx) : "Sem leitura"}</strong></span>
-                </span>
-                {delta !== null && (
-                  <span className={`mt-1 block font-medium ${delta >= 0 ? "text-online" : "text-standby"}`}>
-                    {delta >= 0 ? "Melhorou" : "Piorou"} {Math.abs(delta).toFixed(2).replace(".", ",")} dB
-                  </span>
-                )}
-                {outage.threshold !== null && <span className="block text-muted-foreground">Limite {rx(outage.threshold)}</span>}
-                {(outage.host || outage.port) && <span className="block truncate text-muted-foreground">{outage.host}{outage.host && outage.port ? " · " : ""}{outage.port}</span>}
+                {ports.map((port) => {
+                  const delta = repairDelta(port.before, port.after);
+                  return (
+                    <span key={port.rxItemId || `${port.host}:${port.port}`} className="mt-2 block rounded border border-border/60 p-1.5">
+                      <span className="block break-words font-medium" title={port.port}>{port.host}{port.host && port.port ? " · " : ""}{port.port || "Potência óptica"}</span>
+                      <span className="mt-1 grid grid-cols-2 gap-2">
+                        <span>Antes da falha<br /><strong className="font-mono">{port.before ? rx(port.before.rx) : "Sem histórico"}</strong></span>
+                        <span>Depois do reparo<br /><strong className="font-mono">{port.after ? rx(port.after.rx) : "Sem leitura"}</strong></span>
+                      </span>
+                      {delta !== null && (
+                        <span className={`mt-1 block font-medium ${delta >= 0 ? "text-online" : "text-standby"}`}>
+                          {delta >= 0 ? "Melhorou" : "Piorou"} {Math.abs(delta).toFixed(2).replace(".", ",")} dB
+                        </span>
+                      )}
+                      {port.threshold !== null && <span className="block text-muted-foreground">Limite {rx(port.threshold)}</span>}
+                    </span>
+                  );
+                })}
               </button>
             );
           })}

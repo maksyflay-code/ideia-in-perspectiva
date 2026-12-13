@@ -9,17 +9,28 @@ export type RepairOpticalSample = OpticalPoint & {
   port: string;
 };
 
+export type OutagePort = {
+  rxItemId: string;
+  host: string;
+  port: string;
+  threshold: number | null;
+  before: OpticalPoint | null;
+  after: OpticalPoint | null;
+};
+
 export type Outage = {
   id: number;
   linkId: number;
   startedAt: number;
   recoveredAt: number | null;
   message: string;
+  /** Legacy single-port fields keep events recorded before per-port comparisons readable. */
   before: OpticalPoint | null;
   after: OpticalPoint | null;
   threshold: number | null;
   host: string;
   port: string;
+  ports: OutagePort[];
 };
 
 export type OutagesResult = {

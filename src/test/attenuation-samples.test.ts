@@ -30,7 +30,37 @@ describe("Histórico óptico do trecho", () => {
     const link: Link = { id: 50, from_pop: 1, to_pop: 2, distance_km: 40, zabbix_host: "sw-capimgrosso", zabbix_item: "94500", monitor_kind: "interface" };
     const { getAttenuation } = await import("@/server/zabbix.server");
     const result = await getAttenuation([link]);
-    expect(result.samples["50"]).toMatchObject({ rx: -12.4, threshold: -20, rxItemId: "9000", historyType: 0, host: "sw-capimgrosso" });
+    expect(result.samples["50"]).toHaveLength(1);
+    expect(result.samples["50"]?.[0]).toMatchObject({ rx: -12.4, threshold: -20, rxItemId: "9000", historyType: 0, host: "sw-capimgrosso" });
     expect(result.byLink["50"]?.state).toBe("up");
+  });
+
+  it("lê o Rx de MAIRI1, MAIRI2 e MAIRI3 e mantém a pior condição do grupo", async () => {
+    vi.stubEnv("ZABBIX_URL", "https://zabbix.test");
+    vi.stubEnv("ZABBIX_USER", "test-user");
+    vi.stubEnv("ZABBIX_PASSWORD", "test-password");
+    const clock = String(Math.floor(Date.now() / 1000));
+    const names = ["MAIRI1", "MAIRI2", "MAIRI3"];
+    const fetchMock = vi.fn(async (_url: unknown, init: RequestInit) => {
+      const { method, params } = JSON.parse(String(init.body));
+      let result: unknown = [];
+      if (method === "user.login") result = "test-token";
+      if (method === "item.get" && params.itemids) result = names.map((name, index) => ({
+        itemid: String(94500 + index), hostid: "100", name: `Interface ${name}: Operational status`, hosts: [{ host: "sw-capimgrosso" }],
+      }));
+      if (method === "item.get" && params.hostids) result = names.flatMap((name, index) => [
+        { itemid: String(9000 + index), hostid: "100", name: `Interface ${name}: Lane Rx Power`, key_: `laneRxPower[${index}]`, lastvalue: String(-12 - index * 5), lastclock: clock, value_type: "0" },
+        { itemid: String(9100 + index), hostid: "100", name: `Interface ${name}: Optical module rx signal low`, key_: `optMdlRxSignalLow[${index}]`, lastvalue: "-20", lastclock: clock, value_type: "0" },
+      ]);
+      return new Response(JSON.stringify({ result }));
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    const link: Link = { id: 50, from_pop: 1, to_pop: 2, distance_km: 40, zabbix_host: "sw-capimgrosso", zabbix_item: "94500,94501,94502", monitor_kind: "interface_group" };
+    const { getAttenuation } = await import("@/server/zabbix.server");
+    const result = await getAttenuation([link]);
+    expect(result.samples["50"]?.map((item) => item.port)).toEqual(["Interface MAIRI1", "Interface MAIRI2", "Interface MAIRI3"]);
+    expect(result.samples["50"]?.map((item) => item.rx)).toEqual([-12, -17, -22]);
+    expect(result.low.map((item) => item.port)).toEqual(["Interface MAIRI2", "Interface MAIRI3"]);
+    expect(result.byLink["50"]?.state).toBe("down");
   });
 });

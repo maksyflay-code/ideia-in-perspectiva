@@ -198,7 +198,7 @@ export const getOutagesStatus = createServerFn({ method: "GET" }).handler(async 
   const z = await import("@/server/zabbix.server");
   const status = await z.getStatus(pops.map((p) => p.name), links);
   const byLink: Record<string, import("./link-status").LinkStatus> = { ...status.byLink };
-  let samples: Record<string, import("./outages").RepairOpticalSample> = {};
+  let samples: Record<string, import("./outages").RepairOpticalSample[]> = {};
   const { filterNetwork } = await import("./map-layout");
   const sw = filterNetwork({ pops, links, channels: [] }, "sw").links.filter((l) => l.zabbix_item.trim() && (l.monitor_kind ?? "interface").startsWith("interface"));
   if (status.enabled && !status.error) {

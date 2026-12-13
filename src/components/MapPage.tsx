@@ -95,7 +95,7 @@ export default function MapPage({ kind }: { kind: MapKind }) {
                 const a = net.pops.find((p) => p.id === l.from_pop), b = net.pops.find((p) => p.id === l.to_pop);
                 const onDwdm = dwdmSites.includes(l.from_pop) || dwdmSites.includes(l.to_pop);
                 return (
-                  <button key={x.linkId} onClick={() => a && b && setFocus({ lng: (a.lng + b.lng) / 2, lat: (a.lat + b.lat) / 2, key: Date.now() })}
+                  <button key={`${x.linkId}:${x.host}:${x.port}`} onClick={() => a && b && setFocus({ lng: (a.lng + b.lng) / 2, lat: (a.lat + b.lat) / 2, key: Date.now() })}
                     className="mb-1 w-full rounded-md border px-2 py-1.5 text-left text-xs hover:bg-muted">
                     <span className="flex items-center gap-2">
                       <span className={`inline-block h-2 w-2 shrink-0 rounded-full ${x.state === "down" ? "bg-destructive" : "bg-standby"}`} />
