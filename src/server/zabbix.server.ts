@@ -261,21 +261,27 @@ export async function getAttenuation(links: Link[]) {
   const c = cfg();
   const byLink: Record<string, LinkStatus> = {};
   const low: import("@/lib/attenuation").LowPort[] = [];
+  const samples: Record<string, import("@/lib/outages").RepairOpticalSample> = {};
   const first = (l: Link) => l.zabbix_item.trim().split(",")[0]?.trim() ?? "";
   const ids = links.map(first).filter((x) => /^\d+$/.test(x));
-  if (!c || !ids.length) return { byLink, low };
+  if (!c || !ids.length) return { byLink, low, samples };
   const ports = (await call(c, "item.get", { output: ["itemid", "hostid", "name"], itemids: ids, selectHosts: ["host"] })) as { itemid: string; hostid: string; name: string; hosts?: { host: string }[] }[];
   const hostids = [...new Set(ports.map((p) => p.hostid))];
-  if (!hostids.length) return { byLink, low };
+  if (!hostids.length) return { byLink, low, samples };
   const optical = (await call(c, "item.get", {
-    output: ["hostid", "name", "key_", "lastvalue", "lastclock"], hostids,
+    output: ["itemid", "hostid", "name", "key_", "lastvalue", "lastclock", "value_type"], hostids,
     search: { key_: ["laneRxPower", "optMdlRxSignalLow"] }, searchByAny: true, filter: { status: 0 },
-  })) as { hostid: string; name: string; key_: string; lastvalue: string; lastclock: string }[];
-  const readings = new Map<string, { rx?: string; threshold?: string; clock?: string }>();
+  })) as { itemid: string; hostid: string; name: string; key_: string; lastvalue: string; lastclock: string; value_type: string }[];
+  const readings = new Map<string, { rx?: string; threshold?: string; clock?: string; rxItemId?: string; historyType?: number }>();
   for (const o of optical) {
     const k = o.hostid + "|" + interfacePrefix(o.name);
     const r = readings.get(k) ?? {};
-    if (o.key_.startsWith("laneRxPower")) { r.rx = o.lastvalue; r.clock = o.lastclock; } else r.threshold = o.lastvalue;
+    if (o.key_.startsWith("laneRxPower")) {
+      r.rx = o.lastvalue;
+      r.clock = o.lastclock;
+      r.rxItemId = o.itemid;
+      r.historyType = Number(o.value_type);
+    } else r.threshold = o.lastvalue;
     readings.set(k, r);
   }
   const byId = new Map(ports.map((p) => [p.itemid, p]));
@@ -283,11 +289,18 @@ export async function getAttenuation(links: Link[]) {
     const p = byId.get(first(l));
     if (!p) continue;
     const r = readings.get(p.hostid + "|" + interfacePrefix(p.name));
+    const host = p.hosts?.[0]?.host ?? "";
+    const port = p.name.replace(/:[^:]*$/, "").trim();
+    const rx = Number(r?.rx), threshold = Number(r?.threshold), clock = Number(r?.clock);
+    const historyType = r?.historyType;
+    if (r?.rxItemId && historyType !== undefined && Number.isFinite(rx) && Number.isFinite(threshold) && Number.isFinite(clock) && Number.isFinite(historyType)) {
+      samples[String(l.id)] = { rx, threshold, clock, rxItemId: r.rxItemId, historyType, host, port };
+    }
     const st = attenuationStatus(r);
     if (!st) continue;
     byLink[String(l.id)] = st;
     if (st.state === "down" || st.state === "degraded")
-      low.push({ linkId: l.id, host: p.hosts?.[0]?.host ?? "", port: p.name.replace(/:[^:]*$/, "").trim(), rx: Number(r?.rx), threshold: Number(r?.threshold), state: st.state });
+      low.push({ linkId: l.id, host, port, rx, threshold, state: st.state });
   }
-  return { byLink, low };
+  return { byLink, low, samples };
 }

@@ -3,12 +3,13 @@ import { useQuery, useQueryClient, useSuspenseQuery } from "@tanstack/react-quer
 import { PanelLeftClose, PanelLeftOpen } from "lucide-react";
 import { logout } from "@/lib/network.functions";
 import { lazy, Suspense, useMemo, useState } from "react";
-import { attenuationQuery, networkQuery, zabbixQuery } from "@/lib/network.queries";
+import { attenuationQuery, networkQuery, outagesQuery, zabbixQuery } from "@/lib/network.queries";
 import { combineStatus, sortLowPorts } from "@/lib/attenuation";
 import { pathDistance } from "@/lib/network.types";
 import { dwdmSiteSwitches, filterNetwork, type MapKind } from "@/lib/map-layout";
 import { padtecAttenuation } from "@/lib/padtec-attenuation";
 import Brand from "@/components/Brand";
+import OutagesPanel from "@/components/OutagesPanel";
 import { Button } from "@/components/ui/button";
 
 const NetworkMap = lazy(() => import("@/components/NetworkMap"));
@@ -18,6 +19,7 @@ export default function MapPage({ kind }: { kind: MapKind }) {
   const net = useMemo(() => filterNetwork(all, kind), [all, kind]);
   const [channelId, setChannelId] = useState<number | null>(null);
   const { data: zbxRaw } = useQuery(zabbixQuery);
+  const { data: outages } = useQuery(outagesQuery);
   // Switch map: port Rx near/below its own threshold colors the line (a down port still wins).
   const { data: att } = useQuery({ ...attenuationQuery, enabled: kind === "sw" });
   const zbx = kind === "sw" && zbxRaw?.enabled && att ? { ...zbxRaw, byLink: Object.fromEntries(net.links.map((l) => [String(l.id), combineStatus(zbxRaw.byLink?.[String(l.id)], att.byLink[String(l.id)])]).filter((e) => e[1])) } : zbxRaw;
@@ -77,6 +79,7 @@ export default function MapPage({ kind }: { kind: MapKind }) {
           </div>
         )}
         <div className="flex-1 overflow-auto p-3">
+          <OutagesPanel data={outages} network={net} onFocus={(lng, lat) => setFocus({ lng, lat, key: Date.now() })} />
           {kind === "sw" && <div aria-label="Rota DWDM" className="mb-3 flex flex-wrap gap-3 border-b pb-3 text-xs text-muted-foreground">
             <span className="flex items-center gap-2"><span className="inline-block h-3 w-3 rounded-full border-[3px] border-dwdm-route bg-online" /> Switch por onde passa o DWDM ({dwdmSites.length})</span>
             <span className="flex items-center gap-1"><span className="h-1 w-5 bg-standby" /> Luz perto do limite (até 3 dB)</span>

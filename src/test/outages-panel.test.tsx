@@ -1,0 +1,31 @@
+import { fireEvent, render } from "@testing-library/react";
+import { describe, expect, it, vi } from "vitest";
+import OutagesPanel from "@/components/OutagesPanel";
+import type { Network } from "@/lib/network.types";
+import type { OutagesResult } from "@/lib/outages";
+
+const network: Network = {
+  pops: [
+    { id: 1, name: "sw-capimgrosso", city: "Capim Grosso", lat: -11, lng: -40, notes: "" },
+    { id: 2, name: "sw-mairi", city: "Mairi", lat: -12, lng: -41, notes: "" },
+  ],
+  links: [{ id: 50, from_pop: 1, to_pop: 2, distance_km: 40, zabbix_host: "sw-capimgrosso", zabbix_item: "94500" }],
+  channels: [],
+};
+const data: OutagesResult = {
+  active: [],
+  recovered: [{
+    id: 1, linkId: 50, startedAt: 1000, recoveredAt: 1200, message: "Porta caída",
+    before: { rx: -14, clock: 900 }, after: { rx: -11, clock: 1199 }, threshold: -20,
+    host: "sw-capimgrosso", port: "Interface MAIRI1-3",
+  }],
+};
+
+describe("Navegação pelos rompimentos", () => {
+  it("leva ao trecho exato do reparo selecionado", () => {
+    const onFocus = vi.fn();
+    const view = render(<OutagesPanel data={data} network={network} onFocus={onFocus} />);
+    fireEvent.click(view.getByRole("button"));
+    expect(onFocus).toHaveBeenCalledWith(-40.5, -11.5);
+  });
+});

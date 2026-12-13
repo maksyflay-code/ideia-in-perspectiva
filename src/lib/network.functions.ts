@@ -186,7 +186,37 @@ export const getAttenuationStatus = createServerFn({ method: "GET" }).handler(as
   const sw = filterNetwork({ pops, links, channels: [] }, "sw").links.filter((l) => l.zabbix_item.trim() && (l.monitor_kind ?? "interface").startsWith("interface"));
   const z = await import("@/server/zabbix.server");
   try { return { ...(await z.getAttenuation(sw)), error: undefined as string | undefined }; }
-  catch { return { byLink: {}, low: [], error: "Não foi possível ler a potência óptica" }; }
+  catch { return { byLink: {}, low: [], samples: {}, error: "Não foi possível ler a potência óptica" }; }
+});
+
+/** Confirmed outages and optical before/after repair references, persisted locally on the VM. */
+export const getOutagesStatus = createServerFn({ method: "GET" }).handler(async () => {
+  await (await auth()).requireViewer();
+  const d = await db();
+  const pops = d.prepare("SELECT * FROM pops").all() as Pop[];
+  const links = d.prepare("SELECT * FROM links ORDER BY id").all() as Link[];
+  const z = await import("@/server/zabbix.server");
+  const status = await z.getStatus(pops.map((p) => p.name), links);
+  const byLink: Record<string, import("./link-status").LinkStatus> = { ...status.byLink };
+  let samples: Record<string, import("./outages").RepairOpticalSample> = {};
+  if (status.enabled && !status.error) {
+    try {
+      const { filterNetwork } = await import("./map-layout");
+      const { combineStatus } = await import("./attenuation");
+      const sw = filterNetwork({ pops, links, channels: [] }, "sw").links.filter((l) => l.zabbix_item.trim() && (l.monitor_kind ?? "interface").startsWith("interface"));
+      const attenuation = await z.getAttenuation(sw);
+      samples = attenuation.samples;
+      for (const link of sw) {
+        const combined = combineStatus(byLink[String(link.id)], attenuation.byLink[String(link.id)]);
+        if (combined) byLink[String(link.id)] = combined;
+      }
+    } catch {
+      // Operational link status still records outages when optical power is temporarily unavailable.
+    }
+  }
+  const { updateOutages } = await import("@/server/outages.server");
+  const result = await updateOutages(d, links, byLink, samples);
+  return status.error ? { ...result, error: "Não foi possível atualizar os rompimentos" } : result;
 });
 
 export const getPadtecOpticalItems = createServerFn({ method: "GET" }).handler(async () => {
