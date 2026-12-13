@@ -7,6 +7,7 @@ import { attenuationQuery, networkQuery, zabbixQuery } from "@/lib/network.queri
 import { combineStatus, sortLowPorts } from "@/lib/attenuation";
 import { pathDistance } from "@/lib/network.types";
 import { dwdmSiteSwitches, filterNetwork, type MapKind } from "@/lib/map-layout";
+import { padtecAttenuation } from "@/lib/padtec-attenuation";
 import Brand from "@/components/Brand";
 import { Button } from "@/components/ui/button";
 
@@ -35,6 +36,7 @@ export default function MapPage({ kind }: { kind: MapKind }) {
     qc.clear();
     navigate({ to: "/login", replace: true });
   }
+  const padAtt = kind === "dwdm" && zbx?.enabled ? padtecAttenuation(zbx.byName).filter((x) => net.pops.some((p) => p.name === x.pop)) : [];
   const name = (id: number) => net.pops.find((p) => p.id === id)?.name ?? "?";
 
   return (
@@ -108,6 +110,27 @@ export default function MapPage({ kind }: { kind: MapKind }) {
             <span className="flex items-center gap-1"><span className="h-1 w-5 bg-destructive" /> Falha confirmada</span>
             <span className="flex items-center gap-1"><span className="h-1 w-5 bg-standby" /> Alarme nas duas pontas</span>
           </div>}
+          {kind === "dwdm" && zbx?.enabled && !zbx.error && (
+            <section aria-label="Atenuação Padtec" className="mb-3 border-b pb-3">
+              <p className="mb-2 px-1 font-mono text-[11px] uppercase tracking-wider text-muted-foreground">Atenuação Padtec ({padAtt.length})</p>
+              {!padAtt.length && <p className="px-1 text-xs text-muted-foreground">Nenhum alarme de margem óptica ativo.</p>}
+              {padAtt.map((x, i) => {
+                const p = net.pops.find((k) => k.name === x.pop);
+                return (
+                  <button key={x.pop + i} onClick={() => p && setFocus({ lng: p.lng, lat: p.lat, key: Date.now() })}
+                    className="mb-1 w-full rounded-md border px-2 py-1.5 text-left text-xs hover:bg-muted">
+                    <span className="flex items-center gap-2">
+                      <span className={`inline-block h-2 w-2 shrink-0 rounded-full ${x.severity >= 4 ? "bg-destructive" : "bg-standby"}`} />
+                      <span className="min-w-0 truncate font-medium">{x.site}{x.peer && ` → ${x.peer}`}</span>
+                      {x.channel && <span className="ml-auto shrink-0 rounded border px-1 font-mono text-[10px]">{x.channel}</span>}
+                    </span>
+                    {x.route && <span className={`block font-medium ${x.route === "trabalho" ? "text-destructive" : "text-standby"}`}>Rota de {x.route}</span>}
+                    <span className="block truncate text-muted-foreground" title={x.text}>{x.equipment} · {x.text}</span>
+                  </button>
+                );
+              })}
+            </section>
+          )}
           <p className="mb-2 px-1 font-mono text-[11px] uppercase tracking-wider text-muted-foreground">Canais</p>
           <button
             onClick={() => setChannelId(null)}
