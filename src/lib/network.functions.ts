@@ -199,11 +199,11 @@ export const getOutagesStatus = createServerFn({ method: "GET" }).handler(async 
   const status = await z.getStatus(pops.map((p) => p.name), links);
   const byLink: Record<string, import("./link-status").LinkStatus> = { ...status.byLink };
   let samples: Record<string, import("./outages").RepairOpticalSample> = {};
+  const { filterNetwork } = await import("./map-layout");
+  const sw = filterNetwork({ pops, links, channels: [] }, "sw").links.filter((l) => l.zabbix_item.trim() && (l.monitor_kind ?? "interface").startsWith("interface"));
   if (status.enabled && !status.error) {
     try {
-      const { filterNetwork } = await import("./map-layout");
       const { combineStatus } = await import("./attenuation");
-      const sw = filterNetwork({ pops, links, channels: [] }, "sw").links.filter((l) => l.zabbix_item.trim() && (l.monitor_kind ?? "interface").startsWith("interface"));
       const attenuation = await z.getAttenuation(sw);
       samples = attenuation.samples;
       for (const link of sw) {
@@ -211,7 +211,11 @@ export const getOutagesStatus = createServerFn({ method: "GET" }).handler(async 
         if (combined) byLink[String(link.id)] = combined;
       }
     } catch {
-      // Operational link status still records outages when optical power is temporarily unavailable.
+      for (const link of sw) {
+        const current = byLink[String(link.id)];
+        // A down port still opens the outage, but an up port alone cannot close it while Rx is unavailable.
+        if (current?.state !== "down") byLink[String(link.id)] = { state: "unknown", message: "Potência óptica temporariamente indisponível" };
+      }
     }
   }
   const { updateOutages } = await import("@/server/outages.server");
