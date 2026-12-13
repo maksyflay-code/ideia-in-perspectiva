@@ -13,3 +13,13 @@ describe("alarmes de atenuação Padtec", () => {
     expect(padtecAttenuation(z("POP: CIPO_SPVL-HB#3993 - SPVL não está respondendo"))).toEqual([]);
   });
 });
+describe("alarmes de atenuação de outros DWDM", () => {
+  it("inclui Datacom OLP com a Line", () => {
+    const [a] = padtecAttenuation({ "dci-datacom-juazeiro": { problems: [{ name: "OLP: line-protection 1/5/1 - ANEL.FIBRA.RUA.SENT.PNZ - Rota da Line 2 em loss ou > threshold", severity: 4 }] } });
+    expect(a).toMatchObject({ brand: "Datacom", site: "juazeiro", channel: "Line 2" });
+  });
+  it("inclui ECI e Parks e ignora switches", () => {
+    const r = padtecAttenuation({ "eci-irece": { problems: [{ name: "OSC Rx power low", severity: 3 }] }, "parks-x": { problems: [{ name: "Potência baixa", severity: 2 }] }, "sw-a": { problems: [{ name: "Rx power low", severity: 4 }] } });
+    expect(r.map((x) => x.brand).sort()).toEqual(["ECI", "Parks"]);
+  });
+});
