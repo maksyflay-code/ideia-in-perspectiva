@@ -4,7 +4,7 @@ import type { Link } from "@/lib/network.types";
 import type { LinkStatus } from "@/lib/link-status";
 import type { RepairOpticalSample } from "@/lib/outages";
 import { queryZabbix } from "@/server/zabbix.server";
-import { fillBeforeSignals, readOutages, syncOutages } from "@/server/outages.server";
+import { fillBeforeSignals, readOutages, syncEventTimes, syncOutages } from "@/server/outages.server";
 
 vi.mock("@/server/zabbix.server", () => ({ queryZabbix: vi.fn() }));
 
@@ -34,7 +34,12 @@ async function database() {
       before_clock INTEGER,
       after_rx REAL,
       after_clock INTEGER,
-      before_checked INTEGER NOT NULL DEFAULT 0
+      before_checked INTEGER NOT NULL DEFAULT 0,
+      detected_start_at INTEGER,
+      detected_recovery_at INTEGER,
+      start_eventid TEXT NOT NULL DEFAULT '',
+      recovery_eventid TEXT NOT NULL DEFAULT '',
+      events_checked INTEGER NOT NULL DEFAULT 0
     );
     CREATE TABLE outage_ports (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -131,14 +136,59 @@ describe("Rompimentos e validação do reparo", () => {
     db.close();
   });
 
-  it("preenche depois uma leitura que estava ausente na normalização", async () => {
+  it("preenche depois uma leitura ausente, mesmo com o trecho ainda atenuado", async () => {
     const db = await database();
     syncOutages(db as Db, [link], { "50": down }, {}, 1000);
     syncOutages(db as Db, [link], { "50": up }, {}, 1100);
     expect(readOutages(db as Db).recovered[0]?.after).toBeNull();
     const repaired = { ...sample, rx: -11.5, clock: 1150 };
-    syncOutages(db as Db, [link], { "50": up }, { "50": [repaired] }, 1200);
+    syncOutages(db as Db, [link], { "50": { state: "degraded", message: "Sinal atenuado" } }, { "50": [repaired] }, 1200);
     expect(readOutages(db as Db).recovered[0]?.after).toEqual({ rx: -11.5, clock: 1150 });
+    expect(readOutages(db as Db).active).toHaveLength(0);
+    db.close();
+  });
+
+  it("não usa como depois do reparo uma leitura anterior à normalização", async () => {
+    const db = await database();
+    syncOutages(db as Db, [link], { "50": down }, {}, 1000);
+    syncOutages(db as Db, [link], { "50": up }, {}, 1100);
+    const stale = { ...sample, rx: -11.5, clock: 1050 };
+    syncOutages(db as Db, [link], { "50": up }, { "50": [stale] }, 1200);
+    expect(readOutages(db as Db).recovered[0]?.after).toBeNull();
+    expect(readOutages(db as Db).recovered[0]?.ports).toEqual([]);
+    db.close();
+  });
+
+  it("corrige início e reparo pelos eventos e refaz o histórico até a falha real", async () => {
+    const db = await database();
+    syncOutages(db as Db, [link], { "50": down }, { "50": [sample] }, 1000);
+    vi.mocked(queryZabbix).mockResolvedValueOnce([{ clock: "950", value: "-19" }]);
+    await fillBeforeSignals(db as Db);
+    expect(readOutages(db as Db).active[0]?.before).toEqual({ rx: -19, clock: 950 });
+
+    let recovered = false;
+    vi.mocked(queryZabbix).mockImplementation(async (method) => {
+      if (method === "trigger.get") return [{ triggerid: "700" }];
+      if (method === "event.get") return recovered ? [
+        { eventid: "900", objectid: "700", clock: "1150", value: "0", r_eventid: "0" },
+        { eventid: "800", objectid: "700", clock: "820", value: "1", r_eventid: "900" },
+      ] : [{ eventid: "800", objectid: "700", clock: "820", value: "1", r_eventid: "0" }];
+      if (method === "history.get") return [{ clock: "810", value: "-12.5" }];
+      return [];
+    });
+    await syncEventTimes(db as Db, [link]);
+    expect(readOutages(db as Db).active[0]).toMatchObject({ startedAt: 820, startExact: true, before: null });
+    await fillBeforeSignals(db as Db);
+    expect(readOutages(db as Db).active[0]?.before).toEqual({ rx: -12.5, clock: 810 });
+    const historyCalls = vi.mocked(queryZabbix).mock.calls.filter((call) => call[0] === "history.get");
+    expect(historyCalls.at(-1)?.[1]).toMatchObject({ time_till: 820 });
+
+    syncOutages(db as Db, [link], { "50": up }, { "50": [{ ...sample, rx: -11, clock: 1199 }] }, 1200);
+    recovered = true;
+    await syncEventTimes(db as Db, [link]);
+    expect(readOutages(db as Db).recovered[0]).toMatchObject({
+      startedAt: 820, recoveredAt: 1150, startExact: true, recoveryExact: true,
+    });
     db.close();
   });
 });

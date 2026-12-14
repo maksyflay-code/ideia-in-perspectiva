@@ -64,7 +64,12 @@ async function open(): Promise<Db> {
       before_clock INTEGER,
       after_rx REAL,
       after_clock INTEGER,
-      before_checked INTEGER NOT NULL DEFAULT 0
+      before_checked INTEGER NOT NULL DEFAULT 0,
+      detected_start_at INTEGER,
+      detected_recovery_at INTEGER,
+      start_eventid TEXT NOT NULL DEFAULT '',
+      recovery_eventid TEXT NOT NULL DEFAULT '',
+      events_checked INTEGER NOT NULL DEFAULT 0
     );
     CREATE TABLE IF NOT EXISTS outage_ports (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -90,6 +95,12 @@ async function open(): Promise<Db> {
   if (!columns.has("monitor_kind")) db.exec("ALTER TABLE links ADD COLUMN monitor_kind TEXT NOT NULL DEFAULT 'interface'");
   if (!columns.has("notes")) db.exec("ALTER TABLE links ADD COLUMN notes TEXT NOT NULL DEFAULT ''");
   if (!columns.has("optical_down_value")) db.exec("ALTER TABLE links ADD COLUMN optical_down_value TEXT NOT NULL DEFAULT ''");
+  const outageSchema = new Set((db.prepare("PRAGMA table_info(outages)").all() as { name: string }[]).map((c) => c.name));
+  if (!outageSchema.has("detected_start_at")) db.exec("ALTER TABLE outages ADD COLUMN detected_start_at INTEGER");
+  if (!outageSchema.has("detected_recovery_at")) db.exec("ALTER TABLE outages ADD COLUMN detected_recovery_at INTEGER");
+  if (!outageSchema.has("start_eventid")) db.exec("ALTER TABLE outages ADD COLUMN start_eventid TEXT NOT NULL DEFAULT ''");
+  if (!outageSchema.has("recovery_eventid")) db.exec("ALTER TABLE outages ADD COLUMN recovery_eventid TEXT NOT NULL DEFAULT ''");
+  if (!outageSchema.has("events_checked")) db.exec("ALTER TABLE outages ADD COLUMN events_checked INTEGER NOT NULL DEFAULT 0");
   const count = (db.prepare("SELECT COUNT(*) AS n FROM pops").get() as { n: number }).n;
   if (count === 0 && process.env["SEED_DEMO"] !== "0") seed(db);
   return db;

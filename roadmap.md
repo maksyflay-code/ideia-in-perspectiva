@@ -1,4 +1,6 @@
 # Tarefas
+- [ ] Corrigir horários dos rompimentos/reparos pelos eventos reais do Zabbix e preencher medições ópticas pendentes de reparos já encerrados; validar regras e apresentação.
+- [ ] Conferir na VM os eventos reais e o antes/depois de Picos × Vila Nova; dados reais do Zabbix disponíveis somente na rede do usuário.
 - [x] Comparar antes/depois em todas as portas físicas de grupos como Capim Grosso × Mairi, com histórico e leitura separados por item Rx; LAG não entra como porta óptica.
 - [ ] Conferir os valores reais de MAIRI1, MAIRI2 e MAIRI3 na VM após a atualização; o Zabbix real está disponível somente na rede do usuário.
 - [x] Criar Rompimentos nos dois mapas, persistir eventos por ligação, manter reparos recentes e comparar Rx real antes/depois; unknown não encerra, cabos paralelos ficam separados, navegação e apresentação conferidas com dados temporários removidos. Dados reais dependem da atualização da VM.

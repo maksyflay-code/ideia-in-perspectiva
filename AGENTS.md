@@ -56,4 +56,4 @@ use the editor.
 - Switch map: DWDM-site rings; links = worst of port and Rx vs threshold (attenuation.ts). /rota removed.
 - Map camera fits on initial load or explicit channel change only; data refreshes must not override list/search focus.
 - Map link distances use saved coordinates via map-distance.ts and say straight-line; keep registered cable distances separate to avoid claiming a physical route.
-- Outages persist by link ID in SQLite: only confirmed down opens and up recovers; unknown never closes. Store and show before/after Rx per configured physical port, using its own real Zabbix item/history; LAG has no optical power, unavailable dBm stays blank, and parallel cables or ports never mix samples.
+- Outages persist by link ID in SQLite: only confirmed down opens and up recovers; unknown never closes. Store/show before-after Rx per physical port from its own Zabbix history; LAG has no Rx and unavailable dBm stays blank. Use paired Zabbix event clocks, clearly labelling map detection as fallback; never mix cables, ports or pre-recovery samples.

@@ -15,7 +15,7 @@ const network: Network = {
 const data: OutagesResult = {
   active: [],
   recovered: [{
-    id: 1, linkId: 50, startedAt: 1000, recoveredAt: 1200, message: "Porta caída",
+    id: 1, linkId: 50, startedAt: 1000, recoveredAt: 1200, startExact: true, recoveryExact: true, message: "Porta caída",
     before: { rx: -14, clock: 900 }, after: { rx: -11, clock: 1199 }, threshold: -20,
     host: "sw-capimgrosso", port: "Interface MAIRI1-3", ports: [],
   }],
@@ -43,5 +43,13 @@ describe("Navegação pelos rompimentos", () => {
     expect(view.getAllByText("Depois do reparo")).toHaveLength(3);
     expect(view.getByText("-15,00 dBm")).toBeVisible();
     expect(view.getByText("-13,00 dBm")).toBeVisible();
+    expect(view.getByText(/Normalizado em/)).toBeVisible();
+  });
+
+  it("não apresenta a detecção do mapa como horário real do evento", () => {
+    const outage = { ...data.recovered[0]!, recoveredAt: null, startExact: false, recoveryExact: false };
+    const view = render(<OutagesPanel data={{ active: [outage], recovered: [] }} network={network} onFocus={vi.fn()} />);
+    expect(view.getByText(/Detectado pelo mapa em/)).toBeVisible();
+    expect(view.queryByText(/Desde/)).toBeNull();
   });
 });

@@ -49,7 +49,7 @@ async function call(c: NonNullable<ReturnType<typeof cfg>>, method: string, para
 }
 
 // Shared read-only connection for optional metrics; operational status stays independent.
-export async function queryZabbix(method: "host.get" | "item.get" | "history.get", params: unknown) {
+export async function queryZabbix(method: "host.get" | "item.get" | "history.get" | "trigger.get" | "event.get", params: unknown) {
   const c = cfg();
   if (!c) throw new Error("Zabbix não configurado na VM");
   return call(c, method, params);

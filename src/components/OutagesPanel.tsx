@@ -48,7 +48,7 @@ export default function OutagesPanel({
             <span className="inline-block h-2 w-2 shrink-0 rounded-full bg-destructive" />
             <span className="min-w-0 truncate font-medium">{name(from.name)} ↔ {name(to.name)}</span>
           </span>
-          <span className="block text-destructive">Desde {when(outage.startedAt)}</span>
+          <span className="block text-destructive">{outage.startExact ? "Desde" : "Detectado pelo mapa em"} {when(outage.startedAt)}</span>
           <span className="block text-muted-foreground">{outage.message}</span>
         </button>
       ))}
@@ -70,7 +70,7 @@ export default function OutagesPanel({
                   <span className="inline-block h-2 w-2 shrink-0 rounded-full bg-online" />
                   <span className="min-w-0 truncate font-medium">{name(from.name)} ↔ {name(to.name)}</span>
                 </span>
-                <span className="block text-online">Normalizado em {when(outage.recoveredAt ?? outage.startedAt)}</span>
+                <span className="block text-online">{outage.recoveryExact ? "Normalizado em" : "Normalização detectada em"} {when(outage.recoveredAt ?? outage.startedAt)}</span>
                 {ports.map((port) => {
                   const delta = repairDelta(port.before, port.after);
                   return (

@@ -23,6 +23,8 @@ export type Outage = {
   linkId: number;
   startedAt: number;
   recoveredAt: number | null;
+  startExact: boolean;
+  recoveryExact: boolean;
   message: string;
   /** Legacy single-port fields keep events recorded before per-port comparisons readable. */
   before: OpticalPoint | null;
@@ -38,6 +40,49 @@ export type OutagesResult = {
   recovered: Outage[];
   error?: string;
 };
+
+export type ZabbixOutageEvent = {
+  eventid: string;
+  objectid: string;
+  clock: string;
+  value: string;
+  r_eventid: string;
+};
+
+export type OutageEventMatch = {
+  startedAt: number | null;
+  startEventId: string;
+  recoveredAt: number | null;
+  recoveryEventId: string;
+};
+
+/** Pair Zabbix problem/recovery events; never substitute the map's polling time for a real event. */
+export function matchOutageEvents(events: ZabbixOutageEvent[], detectedStart: number, detectedRecovery: number | null): OutageEventMatch {
+  const result: OutageEventMatch = { startedAt: null, startEventId: "", recoveredAt: null, recoveryEventId: "" };
+  const ordered = [...events].sort((a, b) => Number(b.clock) - Number(a.clock));
+  if (detectedRecovery === null) {
+    const problem = ordered.find((event) => event.value === "1" && event.r_eventid === "0" && Number(event.clock) <= detectedStart + 120);
+    if (problem) {
+      result.startedAt = Number(problem.clock);
+      result.startEventId = problem.eventid;
+    }
+    return result;
+  }
+  const recoveries = ordered.filter((event) => event.value === "0" && Number(event.clock) <= detectedRecovery + 120);
+  for (const recovery of recoveries) {
+    const problem = ordered.find((event) => event.value === "1" && event.objectid === recovery.objectid && event.r_eventid === recovery.eventid && Number(event.clock) <= Number(recovery.clock));
+    if (problem) return {
+      startedAt: Number(problem.clock), startEventId: problem.eventid,
+      recoveredAt: Number(recovery.clock), recoveryEventId: recovery.eventid,
+    };
+  }
+  const recovery = recoveries[0];
+  if (recovery) {
+    result.recoveredAt = Number(recovery.clock);
+    result.recoveryEventId = recovery.eventid;
+  }
+  return result;
+}
 
 /** Positive values mean the received optical power improved after the repair. */
 export function repairDelta(before: OpticalPoint | null, after: OpticalPoint | null) {

@@ -1,7 +1,8 @@
 import type { Db } from "@/server/db.server";
 import type { Link } from "@/lib/network.types";
 import type { LinkStatus } from "@/lib/link-status";
-import type { Outage, OutagePort, OutagesResult, OpticalPoint, RepairOpticalSample } from "@/lib/outages";
+import type { Outage, OutagePort, OutagesResult, OpticalPoint, RepairOpticalSample, ZabbixOutageEvent } from "@/lib/outages";
+import { matchOutageEvents } from "@/lib/outages";
 import { queryZabbix } from "@/server/zabbix.server";
 
 type OutageRow = {
@@ -17,6 +18,8 @@ type OutageRow = {
   threshold: number | null;
   host: string;
   port: string;
+  start_eventid: string;
+  recovery_eventid: string;
 };
 
 type OutagePortRow = {
@@ -31,7 +34,7 @@ type OutagePortRow = {
   after_clock: number | null;
 };
 
-const outageColumns = `id,link_id,started_at,recovered_at,message,before_rx,before_clock,after_rx,after_clock,threshold,host,port`;
+const outageColumns = `id,link_id,started_at,recovered_at,message,before_rx,before_clock,after_rx,after_clock,threshold,host,port,start_eventid,recovery_eventid`;
 const point = (rx: number | null, clock: number | null): OpticalPoint | null =>
   rx !== null && clock !== null ? { rx, clock } : null;
 
@@ -52,6 +55,8 @@ function mapOutage(row: OutageRow, ports: OutagePort[]): Outage {
     linkId: row.link_id,
     startedAt: row.started_at,
     recoveredAt: row.recovered_at,
+    startExact: row.start_eventid !== "",
+    recoveryExact: row.recovery_eventid !== "",
     message: row.message,
     before: point(row.before_rx, row.before_clock),
     after: point(row.after_rx, row.after_clock),
@@ -100,6 +105,19 @@ function savePortSamples(db: Db, outageId: number, samples: RepairOpticalSample[
   }
 }
 
+/** Backfill a recovered event only with readings captured at or after its recovery time. */
+function fillRecoveredSamples(db: Db, linkId: number, samples: RepairOpticalSample[]) {
+  const latest = db.prepare(`SELECT id,recovered_at FROM outages WHERE link_id=? AND recovered_at IS NOT NULL
+    ORDER BY recovered_at DESC LIMIT 1`).get(linkId) as { id: number; recovered_at: number } | undefined;
+  if (!latest) return;
+  const afterSamples = samples.filter((sample) => sample.clock >= latest.recovered_at);
+  const sample = afterSamples[0];
+  if (sample) {
+    db.prepare("UPDATE outages SET after_rx=?,after_clock=? WHERE id=? AND after_rx IS NULL").run(sample.rx, sample.clock, latest.id);
+  }
+  savePortSamples(db, latest.id, afterSamples, true);
+}
+
 /**
  * Only a confirmed down opens an outage and only a confirmed up closes it.
  * Unknown/degraded states never fabricate a recovery. The link ID, not its endpoint pair, identifies the cable.
@@ -131,9 +149,9 @@ export function syncOutages(
           }
         } else {
           const inserted = db.prepare(`INSERT INTO outages (
-            link_id,started_at,message,rx_itemid,history_type,threshold,host,port
-          ) VALUES (?,?,?,?,?,?,?,?)`).run(
-            link.id, now, status.message, sample?.rxItemId ?? "", sample?.historyType ?? null,
+            link_id,started_at,detected_start_at,message,rx_itemid,history_type,threshold,host,port
+          ) VALUES (?,?,?,?,?,?,?,?,?)`).run(
+            link.id, now, now, status.message, sample?.rxItemId ?? "", sample?.historyType ?? null,
             sample?.threshold ?? null, sample?.host ?? "", sample?.port ?? "",
           );
           outageId = Number(inserted.lastInsertRowid);
@@ -141,34 +159,100 @@ export function syncOutages(
         if (outageId !== undefined) savePortSamples(db, outageId, linkSamples, false);
       } else if (status?.state === "up") {
         if (openId) {
-          db.prepare(`UPDATE outages SET recovered_at=?,after_rx=?,after_clock=?,
+          db.prepare(`UPDATE outages SET recovered_at=?,detected_recovery_at=?,events_checked=0,recovery_eventid='',after_rx=?,after_clock=?,
             rx_itemid=CASE WHEN ?<>'' THEN ? ELSE rx_itemid END,
             history_type=COALESCE(?,history_type),threshold=COALESCE(?,threshold),
             host=CASE WHEN ?<>'' THEN ? ELSE host END,port=CASE WHEN ?<>'' THEN ? ELSE port END
             WHERE id=?`).run(
-            now, sample?.rx ?? null, sample?.clock ?? null,
+            now, now, sample?.rx ?? null, sample?.clock ?? null,
             sample?.rxItemId ?? "", sample?.rxItemId ?? "", sample?.historyType ?? null,
             sample?.threshold ?? null, sample?.host ?? "", sample?.host ?? "",
             sample?.port ?? "", sample?.port ?? "", openId,
           );
           savePortSamples(db, openId, linkSamples, true);
           open.delete(link.id);
-        } else if (sample) {
-          // A temporarily missing current reading can be filled on a later poll, without reopening the event.
-          db.prepare(`UPDATE outages SET after_rx=?,after_clock=? WHERE id=(
-            SELECT id FROM outages WHERE link_id=? AND recovered_at IS NOT NULL AND after_rx IS NULL
-            ORDER BY recovered_at DESC LIMIT 1
-          )`).run(sample.rx, sample.clock, link.id);
-          const latest = db.prepare(`SELECT id FROM outages WHERE link_id=? AND recovered_at IS NOT NULL
-            ORDER BY recovered_at DESC LIMIT 1`).get(link.id) as { id: number } | undefined;
-          if (latest) savePortSamples(db, latest.id, linkSamples, true);
         }
+      }
+      // Old recovered events can still receive missing measurements while the link is degraded or unknown.
+      if (status && status.state !== "down" && !openId && linkSamples.length) {
+        fillRecoveredSamples(db, link.id, linkSamples);
       }
     }
     db.exec("COMMIT");
   } catch (error) {
     db.exec("ROLLBACK");
     throw error;
+  }
+}
+
+type PendingEventRow = {
+  id: number;
+  link_id: number;
+  started_at: number;
+  recovered_at: number | null;
+  detected_start_at: number;
+  detected_recovery_at: number | null;
+  start_eventid: string;
+  recovery_eventid: string;
+};
+
+/** Resolve real Zabbix problem/recovery clocks, including events that predate the map's first poll. */
+export async function syncEventTimes(db: Db, links: Link[]) {
+  const pending = db.prepare(`SELECT id,link_id,started_at,recovered_at,
+    COALESCE(detected_start_at,started_at) AS detected_start_at,
+    COALESCE(detected_recovery_at,recovered_at) AS detected_recovery_at,
+    start_eventid,recovery_eventid
+    FROM outages WHERE events_checked=0 ORDER BY started_at DESC LIMIT 10`).all() as PendingEventRow[];
+  const byLink = new Map(links.map((link) => [link.id, link]));
+  for (const row of pending) {
+    const link = byLink.get(row.link_id);
+    if (!link) continue;
+    const opticalIds = db.prepare("SELECT rx_itemid FROM outage_ports WHERE outage_id=?").all(row.id) as { rx_itemid: string }[];
+    const itemIds = [...new Set([...link.zabbix_item.split(","), ...opticalIds.map((item) => item.rx_itemid)]
+      .map((id) => id.trim()).filter((id) => /^\d+$/.test(id)))];
+    let match: ReturnType<typeof matchOutageEvents> = { startedAt: null, startEventId: "", recoveredAt: null, recoveryEventId: "" };
+    try {
+      if (itemIds.length) {
+        const triggers = await queryZabbix("trigger.get", {
+          output: ["triggerid"], itemids: itemIds,
+        }) as { triggerid: string }[];
+        if (triggers.length) {
+          const events = await queryZabbix("event.get", {
+            output: ["eventid", "objectid", "clock", "value", "r_eventid"],
+            objectids: triggers.map((trigger) => trigger.triggerid),
+            source: 0,
+            object: 0,
+            time_from: Math.max(0, row.detected_start_at - 30 * 86400),
+            time_till: (row.detected_recovery_at ?? row.detected_start_at) + 120,
+            sortfield: ["clock", "eventid"],
+            sortorder: "DESC",
+            limit: 1000,
+          }) as ZabbixOutageEvent[];
+          match = matchOutageEvents(events, row.detected_start_at, row.detected_recovery_at);
+        }
+      }
+    } catch {
+      // A temporary Zabbix failure leaves the row pending for the next map refresh.
+      continue;
+    }
+    db.exec("BEGIN IMMEDIATE");
+    try {
+      db.prepare(`UPDATE outages SET events_checked=1,detected_start_at=?,detected_recovery_at=?,
+        started_at=?,start_eventid=?,recovered_at=?,recovery_eventid=? WHERE id=?`).run(
+        row.detected_start_at, row.detected_recovery_at,
+        match.startedAt ?? row.started_at, match.startEventId || row.start_eventid,
+        match.recoveredAt ?? row.recovered_at, match.recoveryEventId || row.recovery_eventid, row.id,
+      );
+      if (match.startedAt !== null && match.startedAt !== row.started_at) {
+        // The previous detection window could contain failed readings; redo both histories at the real event clock.
+        db.prepare("UPDATE outages SET before_rx=NULL,before_clock=NULL,before_checked=0 WHERE id=?").run(row.id);
+        db.prepare("UPDATE outage_ports SET before_rx=NULL,before_clock=NULL,before_checked=0 WHERE outage_id=?").run(row.id);
+      }
+      db.exec("COMMIT");
+    } catch (error) {
+      db.exec("ROLLBACK");
+      throw error;
+    }
   }
 }
 
@@ -234,6 +318,7 @@ export async function updateOutages(
   samples: Record<string, RepairOpticalSample[]>,
 ) {
   syncOutages(db, links, statuses, samples);
+  await syncEventTimes(db, links);
   await fillBeforeSignals(db);
   return readOutages(db);
 }
