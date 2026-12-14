@@ -37,7 +37,7 @@ describe("Navegação pelos rompimentos", () => {
     }));
     const view = render(<OutagesPanel data={{ active: [], recovered: [{ ...recovered, ports }] }} network={network} onFocus={vi.fn()} />);
     for (const port of ["Interface MAIRI1", "Interface MAIRI2", "Interface MAIRI3"]) {
-      expect(view.getByText(port)).toBeVisible();
+      expect(view.getByTitle(port)).toBeVisible();
     }
     expect(view.getAllByText("Antes da falha")).toHaveLength(3);
     expect(view.getAllByText("Depois do reparo")).toHaveLength(3);

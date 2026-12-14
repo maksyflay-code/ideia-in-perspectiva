@@ -58,7 +58,9 @@ async function database() {
 }
 
 describe("Rompimentos e validação do reparo", () => {
-  beforeEach(() => vi.mocked(queryZabbix).mockReset());
+  beforeEach(() => {
+    vi.mocked(queryZabbix).mockReset();
+  });
 
   it("Capim Grosso × Mairi abre uma vez, ignora unknown e guarda o sinal depois do reparo", async () => {
     const db = await database();
@@ -112,7 +114,9 @@ describe("Rompimentos e validação do reparo", () => {
       { rxItemId: "9001", port: "Interface MAIRI2", before: { rx: -15 }, after: { rx: -12 } },
       { rxItemId: "9002", port: "Interface MAIRI3", before: { rx: -16 }, after: { rx: -13 } },
     ]);
-    expect(vi.mocked(queryZabbix).mock.calls.map((call) => (call[1] as { itemids: string[] }).itemids[0])).toEqual(["9000", "9001", "9002"]);
+    const historyCalls = vi.mocked(queryZabbix).mock.calls;
+    expect(historyCalls).toHaveLength(3);
+    expect(historyCalls.map((call) => (call[1] as { itemids: string[] }).itemids[0])).toEqual(["9000", "9001", "9002"]);
     db.close();
   });
 
