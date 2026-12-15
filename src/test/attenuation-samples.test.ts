@@ -63,4 +63,32 @@ describe("Histórico óptico do trecho", () => {
     expect(result.low.map((item) => item.port)).toEqual(["Interface MAIRI2", "Interface MAIRI3"]);
     expect(result.byLink["50"]?.state).toBe("down");
   });
+
+  it("LAG-MAIRI usa só as portas físicas confirmadas para ler o sinal", async () => {
+    vi.stubEnv("ZABBIX_URL", "https://zabbix.test");
+    vi.stubEnv("ZABBIX_USER", "test-user");
+    vi.stubEnv("ZABBIX_PASSWORD", "test-password");
+    const clock = String(Math.floor(Date.now() / 1000));
+    const fetchMock = vi.fn(async (_url: unknown, init: RequestInit) => {
+      const { method, params } = JSON.parse(String(init.body));
+      let result: unknown = [];
+      if (method === "user.login") result = "test-token";
+      if (method === "item.get" && params.itemids) result = [{
+        itemid: "94515", hostid: "100", name: "Interface lag-1 - LAG-MAIRI: Operational status", hosts: [{ host: "sw-capimgrosso" }],
+      }];
+      if (method === "item.get" && params.hostids) result = [
+        { itemid: "94748", hostid: "100", name: "Interface ten-gigabit-ethernet-1/1/1 - MAIRI1: Optical module rx power", key_: "laneRxPower.[1]", lastvalue: "-19.1", lastclock: clock, value_type: "0" },
+        { itemid: "94800", hostid: "100", name: "Interface ten-gigabit-ethernet-1/1/1 - MAIRI1: Optical module rx power threshold", key_: "optMdlRxSignalLow.[1]", lastvalue: "-26", lastclock: clock, value_type: "0" },
+        { itemid: "94751", hostid: "100", name: "Interface ten-gigabit-ethernet-1/1/5 - VILACARDOSO-CABO-NOVO: Optical module rx power", key_: "laneRxPower.[5]", lastvalue: "-15.2", lastclock: clock, value_type: "0" },
+        { itemid: "94801", hostid: "100", name: "Interface ten-gigabit-ethernet-1/1/5 - VILACARDOSO-CABO-NOVO: Optical module rx power threshold", key_: "optMdlRxSignalLow.[5]", lastvalue: "-26", lastclock: clock, value_type: "0" },
+      ];
+      return new Response(JSON.stringify({ result }));
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    const link: Link = { id: 9, from_pop: 1, to_pop: 2, distance_km: 40, zabbix_host: "sw-capimgrosso", zabbix_item: "94515", monitor_kind: "interface", rx_items: "94748" };
+    const { getAttenuation } = await import("@/server/zabbix.server");
+    const result = await getAttenuation([link]);
+    expect(result.samples["9"]).toHaveLength(1);
+    expect(result.samples["9"]?.[0]).toMatchObject({ rx: -19.1, threshold: -26, rxItemId: "94748", host: "sw-capimgrosso", port: "Interface ten-gigabit-ethernet-1/1/1 - MAIRI1" });
+  });
 });

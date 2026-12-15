@@ -2,7 +2,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 import { useState, type FormEvent, type ReactNode } from "react";
 import { meQuery, networkQuery } from "@/lib/network.queries";
-import { PENDING_NOTE, deleteItem, importChapadaCoite, importMissingLinks, importOlindinaMontegordo, importFortalezaGlobenetBrdigital, importZabbixHosts, login, logout, saveChannel, saveLink, savePop } from "@/lib/network.functions";
+import { PENDING_NOTE, deleteItem, importChapadaCoite, importMissingLinks, importOlindinaMontegordo, importFortalezaGlobenetBrdigital, importZabbixHosts, proposeLagRxPorts, applyLagRxPorts, login, logout, saveChannel, saveLink, savePop } from "@/lib/network.functions";
 import { useServerFn } from "@tanstack/react-start";
 import { missingHops, type Channel, type Link as FiberLink, type Network, type Pop } from "@/lib/network.types";
 import LinkMonitorFields from "@/components/LinkMonitorFields";
@@ -272,6 +272,7 @@ function ZabbixImport({ onChange }: { onChange: () => void }) {
       <DwdmImport onChange={onChange} />
       <OlindinaMontegordoImport onChange={onChange} />
       <FortalezaOlpImport onChange={onChange} />
+      <LagRxPorts onChange={onChange} />
       <Button type="button" variant="outline" size="sm" disabled={!!busy} className="h-auto whitespace-normal" onClick={async () => {
         setBusy("chapada-coite");
         setMsg("");
@@ -316,6 +317,53 @@ function OlindinaMontegordoImport({ onChange }: { onChange: () => void }) {
       } catch (e) { setMessage(e instanceof Error ? e.message : "Erro ao criar ligações"); }
       finally { setBusy(false); }
     }}>{busy ? "Criando…" : "Criar ligações Olindina e Monte Gordo (4 portas)"}</Button>
+    {message && <p role="status" className="text-xs text-muted-foreground">{message}</p>}
+  </div>;
+}
+
+type LagProposal = Awaited<ReturnType<typeof proposeLagRxPorts>>[number];
+
+function LagRxPorts({ onChange }: { onChange: () => void }) {
+  const propose = useServerFn(proposeLagRxPorts);
+  const apply = useServerFn(applyLagRxPorts);
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState("");
+  const [list, setList] = useState<LagProposal[] | null>(null);
+  const [chosen, setChosen] = useState<Record<number, string[]>>({});
+  return <div className="space-y-2">
+    <Button type="button" variant="outline" size="sm" className="h-auto whitespace-normal" disabled={busy} onClick={async () => {
+      setBusy(true); setMessage("");
+      try {
+        const r = await propose();
+        setList(r);
+        setChosen(Object.fromEntries(r.map((p) => [p.linkId, p.current.length ? p.current : p.members.map((m) => m.itemid)])));
+        if (!r.length) setMessage("Nenhuma ligação de switch monitorada por LAG.");
+      } catch (e) { setMessage(e instanceof Error ? e.message : "Erro ao buscar portas"); }
+      finally { setBusy(false); }
+    }}>{busy && !list ? "Buscando…" : "Buscar portas físicas das LAGs (sinal antes/depois)"}</Button>
+    {list && list.length > 0 && <div className="max-h-96 space-y-2 overflow-auto rounded border p-2 text-xs">
+      <p className="text-muted-foreground">Sugestões pelo nome da porta no Zabbix. Confira e desmarque o que não pertence à LAG. O status da ligação continua pela LAG; as portas marcadas servem para ler o sinal.</p>
+      {list.map((p) => <div key={p.linkId} className="border-t pt-1">
+        <p className="font-medium">{p.from} ↔ {p.to} · <span className="text-muted-foreground">{p.lag}</span></p>
+        {!p.members.length && <p className="text-muted-foreground">Nenhuma porta física com Rx encontrada com o mesmo nome.</p>}
+        {p.members.map((m) => <label key={m.itemid} className="flex items-center gap-2">
+          <input type="checkbox" checked={(chosen[p.linkId] ?? []).includes(m.itemid)} onChange={(e) => setChosen((c) => ({
+            ...c, [p.linkId]: e.target.checked ? [...(c[p.linkId] ?? []), m.itemid] : (c[p.linkId] ?? []).filter((x) => x !== m.itemid),
+          }))} />
+          <span className="min-w-0 break-words">{m.name} · {m.rx} dBm</span>
+        </label>)}
+      </div>)}
+      <Button type="button" size="sm" disabled={busy} onClick={async () => {
+        setBusy(true); setMessage("");
+        try {
+          const r = await apply({ data: { selections: list.map((p) => ({ linkId: p.linkId, itemids: chosen[p.linkId] ?? [] })) } });
+          setMessage(`${r.updated} ligação(ões) atualizada(s). O sinal das portas marcadas passa a ser lido no próximo ciclo.`);
+          setList(null);
+          onChange();
+        } catch (e) { setMessage(e instanceof Error ? e.message : "Erro ao salvar portas"); }
+        finally { setBusy(false); }
+      }}>{busy ? "Salvando…" : "Salvar portas marcadas"}</Button>
+    </div>}
     {message && <p role="status" className="text-xs text-muted-foreground">{message}</p>}
   </div>;
 }

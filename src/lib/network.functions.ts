@@ -329,3 +329,19 @@ export const importOlindinaMontegordo = createServerFn({ method: "POST" }).handl
   const service = await import("@/server/olindina-montegordo.server");
   return service.importOlindinaMontegordo(await db());
 });
+
+export const proposeLagRxPorts = createServerFn({ method: "POST" }).handler(async () => {
+  await (await auth()).requireAdmin();
+  const service = await import("@/server/lag-rx.server");
+  return service.proposeLagRx(await db());
+});
+
+export const applyLagRxPorts = createServerFn({ method: "POST" })
+  .inputValidator(z.object({ selections: z.array(z.object({
+    linkId: z.number().int(), itemids: z.array(z.string().regex(/^\d+$/)).max(16),
+  })).max(500) }))
+  .handler(async ({ data }) => {
+    await (await auth()).requireAdmin();
+    const service = await import("@/server/lag-rx.server");
+    return service.applyLagRx(await db(), data.selections);
+  });
