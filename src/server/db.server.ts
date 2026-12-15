@@ -94,6 +94,7 @@ async function open(): Promise<Db> {
   const columns = new Set((db.prepare("PRAGMA table_info(links)").all() as { name: string }[]).map((c) => c.name));
   if (!columns.has("monitor_kind")) db.exec("ALTER TABLE links ADD COLUMN monitor_kind TEXT NOT NULL DEFAULT 'interface'");
   if (!columns.has("notes")) db.exec("ALTER TABLE links ADD COLUMN notes TEXT NOT NULL DEFAULT ''");
+  if (!columns.has("rx_items")) db.exec("ALTER TABLE links ADD COLUMN rx_items TEXT NOT NULL DEFAULT ''");
   if (!columns.has("optical_down_value")) db.exec("ALTER TABLE links ADD COLUMN optical_down_value TEXT NOT NULL DEFAULT ''");
   const outageSchema = new Set((db.prepare("PRAGMA table_info(outages)").all() as { name: string }[]).map((c) => c.name));
   if (!outageSchema.has("detected_start_at")) db.exec("ALTER TABLE outages ADD COLUMN detected_start_at INTEGER");

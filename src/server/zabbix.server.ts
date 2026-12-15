@@ -265,6 +265,7 @@ export async function getAttenuation(links: Link[]) {
   const portIds = (l: Link) => [...new Set(l.monitor_kind === "interface_group"
     ? interfaceGroupIds(l.zabbix_item) ?? []
     : [l.zabbix_item.trim()])].filter((id) => /^\d+$/.test(id));
+  const rxIds = (l: Link) => (l.rx_items ?? "").split(",").map((s) => s.trim()).filter((id) => /^\d+$/.test(id));
   const ids = [...new Set(links.flatMap(portIds))];
   if (!c || !ids.length) return { byLink, low, samples };
   const ports = (await call(c, "item.get", { output: ["itemid", "hostid", "name"], itemids: ids, selectHosts: ["host"] })) as { itemid: string; hostid: string; name: string; hosts?: { host: string }[] }[];
@@ -287,12 +288,17 @@ export async function getAttenuation(links: Link[]) {
     readings.set(k, r);
   }
   const byId = new Map(ports.map((p) => [p.itemid, p]));
+  const rxKey = new Map(optical.filter((o) => o.key_.startsWith("laneRxPower")).map((o) => [o.itemid, { hostid: o.hostid, name: o.name }]));
   for (const l of links) {
     const linkSamples: import("@/lib/outages").RepairOpticalSample[] = [];
     let combined: LinkStatus | undefined;
-    for (const id of portIds(l)) {
-      const p = byId.get(id);
-      if (!p) continue;
+    const lagHost = byId.get(portIds(l)[0] ?? "")?.hosts?.[0]?.host ?? l.zabbix_host;
+    const members = rxIds(l).flatMap((id) => {
+      const o = rxKey.get(id);
+      return o ? [{ hostid: o.hostid, name: o.name, hosts: [{ host: lagHost }] }] : [];
+    });
+    const sources = [...portIds(l).flatMap((id) => byId.get(id) ?? []), ...members];
+    for (const p of sources) {
       const r = readings.get(p.hostid + "|" + interfacePrefix(p.name));
       const host = p.hosts?.[0]?.host ?? "";
       const port = p.name.replace(/:[^:]*$/, "").trim();

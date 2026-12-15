@@ -10,6 +10,8 @@ export type Link = {
   optical_down_value?: string;
   /** Free text shown in popups, e.g. who repairs this route. */
   notes?: string;
+  /** Admin-confirmed physical Rx items of a LAG, used for optical readings only. */
+  rx_items?: string;
 };
 export type Channel = {
   id: number;
