@@ -191,4 +191,27 @@ describe("Rompimentos e validação do reparo", () => {
     });
     db.close();
   });
+
+  it("descarta como depois do reparo uma leitura anterior ao evento real de recuperação", async () => {
+    const db = await database();
+    syncOutages(db as Db, [link], { "50": down }, { "50": [sample] }, 1000);
+    syncOutages(db as Db, [link], { "50": up }, { "50": [{ ...sample, rx: -40, clock: 1140 }] }, 1200);
+    vi.mocked(queryZabbix).mockImplementation(async (method) => {
+      if (method === "trigger.get") return [{ triggerid: "700" }];
+      if (method === "event.get") return [
+        { eventid: "900", objectid: "700", clock: "1150", value: "0", r_eventid: "0" },
+        { eventid: "800", objectid: "700", clock: "990", value: "1", r_eventid: "900" },
+      ];
+      return [];
+    });
+    await syncEventTimes(db as Db, [link]);
+    let repaired = readOutages(db as Db).recovered[0];
+    expect(repaired).toMatchObject({ recoveredAt: 1150, after: null });
+    expect(repaired?.ports[0]?.after).toBeNull();
+    syncOutages(db as Db, [link], { "50": up }, { "50": [{ ...sample, rx: -11, clock: 1260 }] }, 1300);
+    repaired = readOutages(db as Db).recovered[0];
+    expect(repaired?.after).toEqual({ rx: -11, clock: 1260 });
+    expect(repaired?.ports[0]?.after).toEqual({ rx: -11, clock: 1260 });
+    db.close();
+  });
 });

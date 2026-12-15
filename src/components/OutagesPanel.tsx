@@ -71,6 +71,9 @@ export default function OutagesPanel({
                   <span className="min-w-0 truncate font-medium">{name(from.name)} ↔ {name(to.name)}</span>
                 </span>
                 <span className="block text-online">{outage.recoveryExact ? "Normalizado em" : "Normalização detectada em"} {when(outage.recoveredAt ?? outage.startedAt)}</span>
+                {!outage.ports.length && !outage.host && (
+                  <span className="mt-1 block text-muted-foreground">Nenhuma leitura de potência óptica foi encontrada no Zabbix para a porta monitorada deste trecho.</span>
+                )}
                 {ports.map((port) => {
                   const delta = repairDelta(port.before, port.after);
                   return (

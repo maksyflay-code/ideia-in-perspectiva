@@ -243,6 +243,12 @@ export async function syncEventTimes(db: Db, links: Link[]) {
         match.startedAt ?? row.started_at, match.startEventId || row.start_eventid,
         match.recoveredAt ?? row.recovered_at, match.recoveryEventId || row.recovery_eventid, row.id,
       );
+      const recoveredAt = match.recoveredAt ?? row.recovered_at;
+      if (recoveredAt !== null) {
+        // A reading taken before the real recovery event is still the failure; drop it so a later sample can fill it.
+        db.prepare("UPDATE outages SET after_rx=NULL,after_clock=NULL WHERE id=? AND after_clock<?").run(row.id, recoveredAt);
+        db.prepare("UPDATE outage_ports SET after_rx=NULL,after_clock=NULL WHERE outage_id=? AND after_clock<?").run(row.id, recoveredAt);
+      }
       if (match.startedAt !== null && match.startedAt !== row.started_at) {
         // The previous detection window could contain failed readings; redo both histories at the real event clock.
         db.prepare("UPDATE outages SET before_rx=NULL,before_clock=NULL,before_checked=0 WHERE id=?").run(row.id);
