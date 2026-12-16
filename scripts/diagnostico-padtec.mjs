@@ -1,5 +1,5 @@
 // Diagnóstico somente leitura do host "Padtec - Servidor" no Zabbix.
-// Procura itens de potência óptica numérica (Rx/Tx) para saber se existe um valor em dBm
+// Procura itens de potência óptica numérica (Rx/Tx/Pin) para saber se existe um valor em dBm
 // por equipamento/porta/Line. Não altera nada.
 // Uso na VM: docker exec -i mapa-dwdm node --input-type=module - < scripts/diagnostico-padtec.mjs
 const base = (process.env.ZABBIX_URL || "").replace(/\/+$/, "") + "/api_jsonrpc.php";
@@ -46,7 +46,7 @@ try {
   const items = await rpc("item.get", {
     output: ["itemid", "name", "key_", "lastvalue", "lastclock", "value_type", "status", "state", "units"],
     hostids: [host.hostid],
-    search: { key_: ["laneRxPower", "RxPower", "rxpower", "optMdlRxSignal", "TxPower", "txpower", "rxPow"] },
+    search: { key_: ["laneRxPower", "RxPower", "rxpower", "optMdlRxSignal", "TxPower", "txpower", "rxPow", "pinLine", "PinLine"] },
     searchByAny: true,
     sortfield: "name",
     sortorder: "ASC",

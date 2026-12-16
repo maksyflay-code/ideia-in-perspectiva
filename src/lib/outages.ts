@@ -7,6 +7,8 @@ export type RepairOpticalSample = OpticalPoint & {
   historyType: number;
   host: string;
   port: string;
+  /** False when the card publishes 0 as "no reading"; the item still provides real pre-failure history. */
+  hasReading?: boolean;
 };
 
 export type OutagePort = {

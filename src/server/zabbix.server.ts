@@ -344,9 +344,12 @@ export async function getPadtecPin(links: Link[]) {
     const pin = match.length === 1 ? match[0] : undefined;
     if (!pin) continue;
     const rx = Number(pin.lastvalue), clock = Number(pin.lastclock), historyType = Number(pin.value_type);
-    // Several Padtec cards publish 0 when they do not report power; 0 is never shown as a measurement.
-    if (!Number.isFinite(rx) || rx === 0 || !Number.isFinite(clock) || clock <= 0 || !Number.isFinite(historyType)) continue;
-    samples[String(l.id)] = [{ rx, threshold: 0, clock, rxItemId: pin.itemid, historyType, host: PADTEC_HOST, port: pin.name }];
+    if (!Number.isFinite(rx) || !Number.isFinite(clock) || clock <= 0 || !Number.isFinite(historyType)) continue;
+    // Several Padtec cards publish 0 when they do not report power. Keep the item for history, never show 0 as dBm.
+    samples[String(l.id)] = [{
+      rx, threshold: 0, clock, rxItemId: pin.itemid, historyType, host: PADTEC_HOST, port: pin.name,
+      ...(rx === 0 ? { hasReading: false } : {}),
+    }];
   }
   return samples;
 }

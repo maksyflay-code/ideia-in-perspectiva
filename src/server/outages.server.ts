@@ -102,7 +102,11 @@ function savePortSamples(db: Db, outageId: number, samples: RepairOpticalSample[
     ON CONFLICT(outage_id,rx_itemid) DO UPDATE SET
       history_type=excluded.history_type,threshold=excluded.threshold,host=excluded.host,port=excluded.port`);
   for (const sample of samples) {
-    if (recovered) statement.run(outageId, sample.rxItemId, sample.historyType, sample.threshold, sample.host, sample.port, sample.rx, sample.clock);
+    const hasReading = sample.hasReading !== false;
+    if (recovered) statement.run(
+      outageId, sample.rxItemId, sample.historyType, sample.threshold, sample.host, sample.port,
+      hasReading ? sample.rx : null, hasReading ? sample.clock : null,
+    );
     else statement.run(outageId, sample.rxItemId, sample.historyType, sample.threshold, sample.host, sample.port);
   }
 }
@@ -112,12 +116,13 @@ function fillRecoveredSamples(db: Db, linkId: number, samples: RepairOpticalSamp
   const latest = db.prepare(`SELECT id,recovered_at FROM outages WHERE link_id=? AND recovered_at IS NOT NULL
     ORDER BY recovered_at DESC LIMIT 1`).get(linkId) as { id: number; recovered_at: number } | undefined;
   if (!latest) return;
-  const afterSamples = samples.filter((sample) => sample.clock >= latest.recovered_at);
-  const sample = afterSamples[0];
+  const recentSamples = samples.filter((sample) => sample.clock >= latest.recovered_at);
+  const sample = recentSamples.find((item) => item.hasReading !== false);
   if (sample) {
     db.prepare("UPDATE outages SET after_rx=?,after_clock=? WHERE id=? AND after_rx IS NULL").run(sample.rx, sample.clock, latest.id);
   }
-  savePortSamples(db, latest.id, afterSamples, true);
+  // Even an unavailable current value identifies the item whose pre-failure history must be queried.
+  savePortSamples(db, latest.id, recentSamples, true);
 }
 
 /**
@@ -161,12 +166,13 @@ export function syncOutages(
         if (outageId !== undefined) savePortSamples(db, outageId, linkSamples, false);
       } else if (status?.state === "up") {
         if (openId) {
+          const afterSample = sample?.hasReading === false ? undefined : sample;
           db.prepare(`UPDATE outages SET recovered_at=?,detected_recovery_at=?,events_checked=0,recovery_eventid='',after_rx=?,after_clock=?,
             rx_itemid=CASE WHEN ?<>'' THEN ? ELSE rx_itemid END,
             history_type=COALESCE(?,history_type),threshold=COALESCE(?,threshold),
             host=CASE WHEN ?<>'' THEN ? ELSE host END,port=CASE WHEN ?<>'' THEN ? ELSE port END
             WHERE id=?`).run(
-            now, now, sample?.rx ?? null, sample?.clock ?? null,
+            now, now, afterSample?.rx ?? null, afterSample?.clock ?? null,
             sample?.rxItemId ?? "", sample?.rxItemId ?? "", sample?.historyType ?? null,
             sample?.threshold ?? null, sample?.host ?? "", sample?.host ?? "",
             sample?.port ?? "", sample?.port ?? "", openId,

@@ -1,6 +1,6 @@
 # Tarefas
-- [x] Reparos: limite 0 não bloqueia mais o sinal anterior (MAIRI1/MAIRI3) e Padtec usa o Pin da mesma placa/Line do alarme; testes passaram.
-- [ ] Conferir na VM o antes/depois de MAIRI1/MAIRI3 e dos trechos Padtec; placas que publicam Pin 0 continuam sem dBm.
+- [x] Reparos: limite 0 tratado como não informado; Padtec usa o Pin da mesma placa/Line e, quando o valor atual é 0, mantém o item para buscar o antes sem mostrar 0 dBm; 216 testes passaram.
+- [ ] Diagnosticar na VM por que MAIRI1/MAIRI3 seguem sem antes e os trechos Padtec sem leituras; as imagens confirmam depois em MAIRI1/2/3 e antes somente em MAIRI2.
 - [x] Corrigir horários dos rompimentos/reparos pelos eventos reais do Zabbix e preencher medições ópticas pendentes de reparos já encerrados; 208 testes, tipagem e apresentação validados. Dados reais dependem da atualização da VM.
 - [ ] Conferir na VM os eventos reais e o antes/depois de Picos × Vila Nova; dados reais do Zabbix disponíveis somente na rede do usuário.
 - [x] Comparar antes/depois em todas as portas físicas de grupos como Capim Grosso × Mairi, com histórico e leitura separados por item Rx; LAG não entra como porta óptica.

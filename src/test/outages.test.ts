@@ -140,6 +140,20 @@ describe("Rompimentos e validação do reparo", () => {
     db.close();
   });
 
+  it("reparo Padtec já encerrado com Pin 0 ganha o antes real, mas nunca mostra 0 como depois", async () => {
+    const db = await database();
+    syncOutages(db as Db, [link], { "50": down }, {}, 1000);
+    syncOutages(db as Db, [link], { "50": up }, {}, 1100);
+    const unavailable = { ...sample, rx: 0, threshold: 0, clock: 1200, hasReading: false };
+    syncOutages(db as Db, [link], { "50": up }, { "50": [unavailable] }, 1210);
+    vi.mocked(queryZabbix).mockResolvedValue([{ clock: "950", value: "-9.25" }]);
+    await fillBeforeSignals(db as Db);
+    const repaired = readOutages(db as Db).recovered[0];
+    expect(repaired?.after).toBeNull();
+    expect(repaired?.ports[0]).toMatchObject({ rxItemId: "9000", before: { rx: -9.25, clock: 950 }, after: null });
+    db.close();
+  });
+
   it("mantém cabos paralelos separados pelo ID da ligação", async () => {
     const db = await database();
     const second = { ...link, id: 51 };

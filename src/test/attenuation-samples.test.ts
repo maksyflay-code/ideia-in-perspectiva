@@ -92,7 +92,7 @@ describe("Histórico óptico do trecho", () => {
     expect(result.samples["9"]?.[0]).toMatchObject({ rx: -19.1, threshold: -26, rxItemId: "94748", host: "sw-capimgrosso", port: "Interface ten-gigabit-ethernet-1/1/1 - MAIRI1" });
   });
 
-  it("Padtec usa o Pin da mesma placa e Line do alarme Loss e ignora leitura 0", async () => {
+  it("Padtec usa o Pin da mesma placa e Line e mantém o item com leitura 0 só para o histórico", async () => {
     vi.stubEnv("ZABBIX_URL", "https://zabbix.test");
     vi.stubEnv("ZABBIX_USER", "test-user");
     vi.stubEnv("ZABBIX_PASSWORD", "test-password");
@@ -116,6 +116,6 @@ describe("Histórico óptico do trecho", () => {
     const { getPadtecPin } = await import("@/server/zabbix.server");
     const result = await getPadtecPin([{ ...base, id: 206, zabbix_item: "141616" }, { ...base, id: 198, zabbix_item: "162225" }]);
     expect(result["206"]).toEqual([{ rx: -8.4, threshold: 0, clock: 2000, rxItemId: "500", historyType: 0, host: "Padtec - Servidor", port: "POP: PICOS - TM800G-LT#1320 - Pin (Line 1)" }]);
-    expect(result["198"]).toBeUndefined();
+    expect(result["198"]).toEqual([{ rx: 0, threshold: 0, clock: 2000, rxItemId: "502", historyType: 0, host: "Padtec - Servidor", port: "POP: JUAZEIRO DO NORTE - TMD400G-SD#755 - Pin (Line 1)", hasReading: false }]);
   });
 });
