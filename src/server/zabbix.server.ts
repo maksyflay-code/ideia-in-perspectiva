@@ -318,3 +318,35 @@ export async function getAttenuation(links: Link[]) {
   }
   return { byLink, low, samples };
 }
+
+/** Padtec repair readings only: Pin of the same card/Line as the saved Loss alarm. Never used for link status. */
+export async function getPadtecPin(links: Link[]) {
+  const { padtecPinKey } = await import("@/lib/optical-status");
+  const samples: Record<string, import("@/lib/outages").RepairOpticalSample[]> = {};
+  const c = cfg();
+  const wanted = links.filter((l) => l.monitor_kind === "padtec_loss" && /^\d+$/.test(l.zabbix_item.trim()));
+  if (!c || !wanted.length) return samples;
+  const alarms = (await call(c, "item.get", {
+    output: ["itemid", "hostid", "key_"], itemids: [...new Set(wanted.map((l) => l.zabbix_item.trim()))], selectHosts: ["host"],
+  })) as { itemid: string; hostid: string; key_: string; hosts?: { host: string }[] }[];
+  const valid = alarms.filter((a) => padtecPinKey(a.key_) && a.hosts?.some((h) => h.host === PADTEC_HOST));
+  if (!valid.length) return samples;
+  const pins = (await call(c, "item.get", {
+    output: ["itemid", "hostid", "name", "key_", "lastvalue", "lastclock", "value_type"],
+    hostids: [...new Set(valid.map((a) => a.hostid))], search: { key_: "pinLine" }, filter: { status: 0 },
+  })) as { itemid: string; hostid: string; name: string; key_: string; lastvalue: string; lastclock: string; value_type: string }[];
+  const alarmById = new Map(valid.map((a) => [a.itemid, a]));
+  for (const l of wanted) {
+    const alarm = alarmById.get(l.zabbix_item.trim());
+    if (!alarm) continue;
+    const key = padtecPinKey(alarm.key_);
+    const match = pins.filter((p) => p.hostid === alarm.hostid && p.key_.toLowerCase() === key);
+    const pin = match.length === 1 ? match[0] : undefined;
+    if (!pin) continue;
+    const rx = Number(pin.lastvalue), clock = Number(pin.lastclock), historyType = Number(pin.value_type);
+    // Several Padtec cards publish 0 when they do not report power; 0 is never shown as a measurement.
+    if (!Number.isFinite(rx) || rx === 0 || !Number.isFinite(clock) || clock <= 0 || !Number.isFinite(historyType)) continue;
+    samples[String(l.id)] = [{ rx, threshold: 0, clock, rxItemId: pin.itemid, historyType, host: PADTEC_HOST, port: pin.name }];
+  }
+  return samples;
+}

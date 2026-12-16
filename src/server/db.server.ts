@@ -102,6 +102,8 @@ async function open(): Promise<Db> {
   if (!outageSchema.has("start_eventid")) db.exec("ALTER TABLE outages ADD COLUMN start_eventid TEXT NOT NULL DEFAULT ''");
   if (!outageSchema.has("recovery_eventid")) db.exec("ALTER TABLE outages ADD COLUMN recovery_eventid TEXT NOT NULL DEFAULT ''");
   if (!outageSchema.has("events_checked")) db.exec("ALTER TABLE outages ADD COLUMN events_checked INTEGER NOT NULL DEFAULT 0");
+  // Ports whose limit was never reported (0) were skipped by the old history search; look again once per start.
+  db.exec("UPDATE outage_ports SET before_checked=0 WHERE threshold=0 AND before_rx IS NULL");
   const count = (db.prepare("SELECT COUNT(*) AS n FROM pops").get() as { n: number }).n;
   if (count === 0 && process.env["SEED_DEMO"] !== "0") seed(db);
   return db;

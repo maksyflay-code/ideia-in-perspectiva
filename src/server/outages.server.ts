@@ -35,6 +35,8 @@ type OutagePortRow = {
 };
 
 const outageColumns = `id,link_id,started_at,recovered_at,message,before_rx,before_clock,after_rx,after_clock,threshold,host,port,start_eventid,recovery_eventid`;
+/** A limit of 0 means the switch/card never reported one; it is not a real limit. */
+const limit = (value: number | null) => (value === 0 ? null : value);
 const point = (rx: number | null, clock: number | null): OpticalPoint | null =>
   rx !== null && clock !== null ? { rx, clock } : null;
 
@@ -43,7 +45,7 @@ function mapPort(row: OutagePortRow): OutagePort {
     rxItemId: row.rx_itemid,
     host: row.host,
     port: row.port,
-    threshold: row.threshold,
+    threshold: limit(row.threshold),
     before: point(row.before_rx, row.before_clock),
     after: point(row.after_rx, row.after_clock),
   };
@@ -60,7 +62,7 @@ function mapOutage(row: OutageRow, ports: OutagePort[]): Outage {
     message: row.message,
     before: point(row.before_rx, row.before_clock),
     after: point(row.after_rx, row.after_clock),
-    threshold: row.threshold,
+    threshold: limit(row.threshold),
     host: row.host,
     port: row.port,
     ports,
@@ -274,7 +276,12 @@ async function lastHealthyBefore(rxItemId: string, historyType: number, threshol
     sortorder: "DESC",
     limit: 1000,
   }) as { clock: string; value: string }[];
-  const healthy = history.find((entry) => Number.isFinite(Number(entry.value)) && Number(entry.value) > threshold);
+  // Without a real limit (0), accept any reading above the no-light floor, except the 0 some cards publish for "no reading".
+  const floor = threshold === 0 ? -40 : threshold;
+  const healthy = history.find((entry) => {
+    const value = Number(entry.value);
+    return entry.value !== "" && Number.isFinite(value) && value > floor && (threshold !== 0 || value !== 0);
+  });
   return healthy ? { rx: Number(healthy.value), clock: Number(healthy.clock) } : null;
 }
 

@@ -9,6 +9,11 @@ export function opticalLineKeys(lossKey: string): string[] {
   return [lossKey, lossKey.replace("alarmLossLine", "alarmLossSyncLine"), lossKey.replace("alarmLossLine", "alarmLosfOtu")];
 }
 
+/** Received-power (Pin) key of the same card and Line as a Loss alarm; compare case-insensitively. */
+export function padtecPinKey(lossKey: string) {
+  return opticalLossKey.test(lossKey) ? lossKey.replace("alarmLossLine", "pinLine").toLowerCase() : "";
+}
+
 export const SANTA_LUZIA_PAF_ALARMS = [
   { item: "176366", key: "cardPart2702_alarmLossLine1.[1302]" },
   { item: "176790", key: "cardPart2702_alarmLossLine1.[1312]" },

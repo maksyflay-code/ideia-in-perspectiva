@@ -91,4 +91,31 @@ describe("Histórico óptico do trecho", () => {
     expect(result.samples["9"]).toHaveLength(1);
     expect(result.samples["9"]?.[0]).toMatchObject({ rx: -19.1, threshold: -26, rxItemId: "94748", host: "sw-capimgrosso", port: "Interface ten-gigabit-ethernet-1/1/1 - MAIRI1" });
   });
+
+  it("Padtec usa o Pin da mesma placa e Line do alarme Loss e ignora leitura 0", async () => {
+    vi.stubEnv("ZABBIX_URL", "https://zabbix.test");
+    vi.stubEnv("ZABBIX_USER", "test-user");
+    vi.stubEnv("ZABBIX_PASSWORD", "test-password");
+    const fetchMock = vi.fn(async (_url: unknown, init: RequestInit) => {
+      const { method, params } = JSON.parse(String(init.body));
+      let result: unknown = [];
+      if (method === "user.login") result = "test-token";
+      if (method === "item.get" && params.itemids) result = [
+        { itemid: "141616", hostid: "10954", key_: "cardPart2702_alarmLossLine1.[1320]", hosts: [{ host: "Padtec - Servidor" }] },
+        { itemid: "162225", hostid: "10954", key_: "cardPart2762_alarmLossLine1.[755]", hosts: [{ host: "Padtec - Servidor" }] },
+      ];
+      if (method === "item.get" && params.hostids) result = [
+        { itemid: "500", hostid: "10954", name: "POP: PICOS - TM800G-LT#1320 - Pin (Line 1)", key_: "cardPart2702_pinLine1.[1320]", lastvalue: "-8.4", lastclock: "2000", value_type: "0" },
+        { itemid: "501", hostid: "10954", name: "POP: PICOS - TM800G-LT#1320 - Pin (Line 2)", key_: "cardPart2702_pinLine2.[1320]", lastvalue: "-3", lastclock: "2000", value_type: "0" },
+        { itemid: "502", hostid: "10954", name: "POP: JUAZEIRO DO NORTE - TMD400G-SD#755 - Pin (Line 1)", key_: "cardPart2762_PinLine1.[755]", lastvalue: "0", lastclock: "2000", value_type: "0" },
+      ];
+      return new Response(JSON.stringify({ result }));
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    const base = { from_pop: 1, to_pop: 2, distance_km: 0, zabbix_host: "Padtec - Servidor", monitor_kind: "padtec_loss" as const, optical_down_value: "1" };
+    const { getPadtecPin } = await import("@/server/zabbix.server");
+    const result = await getPadtecPin([{ ...base, id: 206, zabbix_item: "141616" }, { ...base, id: 198, zabbix_item: "162225" }]);
+    expect(result["206"]).toEqual([{ rx: -8.4, threshold: 0, clock: 2000, rxItemId: "500", historyType: 0, host: "Padtec - Servidor", port: "POP: PICOS - TM800G-LT#1320 - Pin (Line 1)" }]);
+    expect(result["198"]).toBeUndefined();
+  });
 });

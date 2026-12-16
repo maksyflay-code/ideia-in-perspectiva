@@ -99,6 +99,21 @@ describe("Rompimentos e validação do reparo", () => {
     db.close();
   });
 
+  it("porta com limite 0 (não informado) ainda encontra o sinal anterior e não mostra limite", async () => {
+    const db = await database();
+    syncOutages(db as Db, [link], { "50": down }, { "50": [{ ...sample, threshold: 0 }] }, 1000);
+    vi.mocked(queryZabbix).mockResolvedValue([
+      { clock: "999", value: "-40" },
+      { clock: "960", value: "0" },
+      { clock: "950", value: "-19.1" },
+    ]);
+    await fillBeforeSignals(db as Db);
+    const port = readOutages(db as Db).active[0]?.ports[0];
+    expect(port?.before).toEqual({ rx: -19.1, clock: 950 });
+    expect(port?.threshold).toBeNull();
+    db.close();
+  });
+
   it("guarda antes e depois separados para MAIRI1, MAIRI2 e MAIRI3", async () => {
     const db = await database();
     const portSamples = ["MAIRI1", "MAIRI2", "MAIRI3"].map((port, index) => ({
