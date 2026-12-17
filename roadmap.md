@@ -1,4 +1,6 @@
 # Tarefas
+- [x] Analisar coleta completa de 128 hosts/7.222 itens: confirmar Pin TM400/800 nunca coletado e não suportado; listar pendências ópticas por porta; incluir Pin de cada SFP nos reparos SPVL preservando status, com 217 testes passando.
+- [ ] Conferir reparos SPVL na VM após atualização; corrigir itens ópticos não suportados no Zabbix depende da mensagem de erro e OID da nova coleta somente leitura.
 - [x] Reparos: limite 0 tratado como não informado; Padtec usa o Pin da mesma placa/Line e, quando o valor atual é 0, mantém o item para buscar o antes sem mostrar 0 dBm; 216 testes passaram.
 - [ ] Diagnosticar na VM por que MAIRI1/MAIRI3 seguem sem antes e os trechos Padtec sem leituras; as imagens confirmam depois em MAIRI1/2/3 e antes somente em MAIRI2.
 - [x] Corrigir horários dos rompimentos/reparos pelos eventos reais do Zabbix e preencher medições ópticas pendentes de reparos já encerrados; 208 testes, tipagem e apresentação validados. Dados reais dependem da atualização da VM.
