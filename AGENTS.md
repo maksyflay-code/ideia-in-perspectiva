@@ -58,4 +58,4 @@ use the editor.
 - Map link distances use saved coordinates via map-distance.ts and say straight-line; keep registered cable distances separate to avoid claiming a physical route.
 - Outages persist by link ID in SQLite: only confirmed down opens and up recovers; unknown never closes. Store/show before-after Rx per physical port from its own Zabbix history; LAG has no Rx and unavailable dBm stays blank. Use paired Zabbix event clocks, clearly labelling map detection as fallback; never mix cables, ports or pre-recovery samples.
 - LAG links keep status from the LAG port; admin-confirmed physical member Rx items (links.rx_items, proposed by name in lag-members.ts, re-validated live on the same host) feed optical readings/attenuation. Why: a LAG has no Rx and names alone don't prove membership.
-- Limit 0 = not reported. Padtec repairs read Pin of the Loss card/Line (0 = none); status unchanged.
+- Limit 0 = not reported. Padtec repairs read Pin of the same Loss card/Line or SPVL card/SFP (0 and -40 = no reading); status unchanged.

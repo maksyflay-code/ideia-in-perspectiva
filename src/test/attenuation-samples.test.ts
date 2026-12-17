@@ -118,4 +118,32 @@ describe("Histórico óptico do trecho", () => {
     expect(result["206"]).toEqual([{ rx: -8.4, threshold: 0, clock: 2000, rxItemId: "500", historyType: 0, host: "Padtec - Servidor", port: "POP: PICOS - TM800G-LT#1320 - Pin (Line 1)" }]);
     expect(result["198"]).toEqual([{ rx: 0, threshold: 0, clock: 2000, rxItemId: "502", historyType: 0, host: "Padtec - Servidor", port: "POP: JUAZEIRO DO NORTE - TMD400G-SD#755 - Pin (Line 1)", hasReading: false }]);
   });
+  it("SPVL usa o Pin do mesmo cartão e SFP de cada ponta, sem mostrar -40 como leitura", async () => {
+    vi.stubEnv("ZABBIX_URL", "https://zabbix.test");
+    vi.stubEnv("ZABBIX_USER", "test-user");
+    vi.stubEnv("ZABBIX_PASSWORD", "test-password");
+    const fetchMock = vi.fn(async (_url: unknown, init: RequestInit) => {
+      const { method, params } = JSON.parse(String(init.body));
+      let result: unknown = [];
+      if (method === "user.login") result = "test-token";
+      if (method === "item.get" && params.itemids) result = [
+        { itemid: "141497", hostid: "10954", key_: "cardPart2378_alarmDownSFP1.[5422]", hosts: [{ host: "Padtec - Servidor" }] },
+        { itemid: "141473", hostid: "10954", key_: "cardPart2378_alarmDownSFP2.[5415]", hosts: [{ host: "Padtec - Servidor" }] },
+        { itemid: "170310", hostid: "10954", key_: "cardPart2378_alarmSpvlTimeout.[5422]", hosts: [{ host: "Padtec - Servidor" }] },
+      ];
+      if (method === "item.get" && params.hostids) result = [
+        { itemid: "700", hostid: "10954", name: "POP: PINHOES - SPVL-HB#5422 - Pin (SFP 1)", key_: "cardPart2378_PinSFP1.[5422]", lastvalue: "-18.36", lastclock: "2000", value_type: "0" },
+        { itemid: "701", hostid: "10954", name: "POP: PINHOES - SPVL-HB#5422 - Pin (SFP 2)", key_: "cardPart2378_PinSFP2.[5422]", lastvalue: "-23.98", lastclock: "2000", value_type: "0" },
+        { itemid: "702", hostid: "10954", name: "POP: UAUA - SPVL-HB#5415 - Pin (SFP 2)", key_: "cardPart2378_PinSFP2.[5415]", lastvalue: "-40", lastclock: "2000", value_type: "0" },
+      ];
+      return new Response(JSON.stringify({ result }));
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    const { getPadtecPin } = await import("@/server/zabbix.server");
+    const result = await getPadtecPin([{ id: 300, from_pop: 1, to_pop: 2, distance_km: 0, zabbix_host: "Padtec - Servidor", monitor_kind: "padtec_spvl", zabbix_item: "141497, 141473, 170310" }]);
+    expect(result["300"]).toEqual([
+      { rx: -18.36, threshold: 0, clock: 2000, rxItemId: "700", historyType: 0, host: "Padtec - Servidor", port: "POP: PINHOES - SPVL-HB#5422 - Pin (SFP 1)" },
+      { rx: -40, threshold: 0, clock: 2000, rxItemId: "702", historyType: 0, host: "Padtec - Servidor", port: "POP: UAUA - SPVL-HB#5415 - Pin (SFP 2)", hasReading: false },
+    ]);
+  });
 });

@@ -319,37 +319,45 @@ export async function getAttenuation(links: Link[]) {
   return { byLink, low, samples };
 }
 
-/** Padtec repair readings only: Pin of the same card/Line as the saved Loss alarm. Never used for link status. */
+/** Padtec repair readings only: Pin of the same card/Line (Loss) or card/SFP (SPVL) as each saved alarm. Never used for link status. */
 export async function getPadtecPin(links: Link[]) {
-  const { padtecPinKey } = await import("@/lib/optical-status");
+  const { padtecPinKey, padtecSpvlPinKey } = await import("@/lib/optical-status");
   const samples: Record<string, import("@/lib/outages").RepairOpticalSample[]> = {};
   const c = cfg();
-  const wanted = links.filter((l) => l.monitor_kind === "padtec_loss" && /^\d+$/.test(l.zabbix_item.trim()));
+  const alarmIds = (l: Link) => l.monitor_kind === "padtec_loss"
+    ? (/^\d+$/.test(l.zabbix_item.trim()) ? [l.zabbix_item.trim()] : [])
+    : [...new Set(l.zabbix_item.split(",").map((s) => s.trim()).filter((id) => /^\d+$/.test(id)))];
+  const pinKey = (l: Link, key: string) => (l.monitor_kind === "padtec_loss" ? padtecPinKey(key) : padtecSpvlPinKey(key));
+  const wanted = links.filter((l) => (l.monitor_kind === "padtec_loss" || l.monitor_kind === "padtec_spvl") && alarmIds(l).length);
   if (!c || !wanted.length) return samples;
   const alarms = (await call(c, "item.get", {
-    output: ["itemid", "hostid", "key_"], itemids: [...new Set(wanted.map((l) => l.zabbix_item.trim()))], selectHosts: ["host"],
+    output: ["itemid", "hostid", "key_"], itemids: [...new Set(wanted.flatMap(alarmIds))], selectHosts: ["host"],
   })) as { itemid: string; hostid: string; key_: string; hosts?: { host: string }[] }[];
-  const valid = alarms.filter((a) => padtecPinKey(a.key_) && a.hosts?.some((h) => h.host === PADTEC_HOST));
+  const valid = alarms.filter((a) => a.hosts?.some((h) => h.host === PADTEC_HOST));
   if (!valid.length) return samples;
   const pins = (await call(c, "item.get", {
     output: ["itemid", "hostid", "name", "key_", "lastvalue", "lastclock", "value_type"],
-    hostids: [...new Set(valid.map((a) => a.hostid))], search: { key_: "pinLine" }, filter: { status: 0 },
+    hostids: [...new Set(valid.map((a) => a.hostid))], search: { key_: ["pinLine", "PinSFP"] }, searchByAny: true, filter: { status: 0 },
   })) as { itemid: string; hostid: string; name: string; key_: string; lastvalue: string; lastclock: string; value_type: string }[];
   const alarmById = new Map(valid.map((a) => [a.itemid, a]));
   for (const l of wanted) {
-    const alarm = alarmById.get(l.zabbix_item.trim());
-    if (!alarm) continue;
-    const key = padtecPinKey(alarm.key_);
-    const match = pins.filter((p) => p.hostid === alarm.hostid && p.key_.toLowerCase() === key);
-    const pin = match.length === 1 ? match[0] : undefined;
-    if (!pin) continue;
-    const rx = Number(pin.lastvalue), clock = Number(pin.lastclock), historyType = Number(pin.value_type);
-    if (!Number.isFinite(rx) || !Number.isFinite(clock) || clock <= 0 || !Number.isFinite(historyType)) continue;
-    // Several Padtec cards publish 0 when they do not report power. Keep the item for history, never show 0 as dBm.
-    samples[String(l.id)] = [{
-      rx, threshold: 0, clock, rxItemId: pin.itemid, historyType, host: PADTEC_HOST, port: pin.name,
-      ...(rx === 0 ? { hasReading: false } : {}),
-    }];
+    const linkSamples: import("@/lib/outages").RepairOpticalSample[] = [];
+    for (const id of alarmIds(l)) {
+      const alarm = alarmById.get(id);
+      const key = alarm ? pinKey(l, alarm.key_) : "";
+      if (!alarm || !key) continue;
+      const match = pins.filter((p) => p.hostid === alarm.hostid && p.key_.toLowerCase() === key);
+      const pin = match.length === 1 ? match[0] : undefined;
+      if (!pin || linkSamples.some((s) => s.rxItemId === pin.itemid)) continue;
+      const rx = Number(pin.lastvalue), clock = Number(pin.lastclock), historyType = Number(pin.value_type);
+      if (!Number.isFinite(rx) || !Number.isFinite(clock) || clock <= 0 || !Number.isFinite(historyType)) continue;
+      // Cards publish 0 when they do not report power and -40 when there is no light. Keep the item for history, never show either as a reading.
+      linkSamples.push({
+        rx, threshold: 0, clock, rxItemId: pin.itemid, historyType, host: PADTEC_HOST, port: pin.name,
+        ...(rx === 0 || rx <= -40 ? { hasReading: false } : {}),
+      });
+    }
+    if (linkSamples.length) samples[String(l.id)] = linkSamples;
   }
   return samples;
 }

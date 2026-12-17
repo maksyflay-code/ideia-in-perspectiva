@@ -14,6 +14,12 @@ export function padtecPinKey(lossKey: string) {
   return opticalLossKey.test(lossKey) ? lossKey.replace("alarmLossLine", "pinLine").toLowerCase() : "";
 }
 
+/** Received-power (Pin) key of the same SPVL card and SFP as an "SFP down" alarm; the timeout alarm has no SFP. */
+export function padtecSpvlPinKey(alarmKey: string) {
+  const m = /^(cardPart\d+_)alarmDownSFP(\d)(\.\[\d+\])$/i.exec(alarmKey);
+  return m ? `${m[1]}PinSFP${m[2]}${m[3]}`.toLowerCase() : "";
+}
+
 export const SANTA_LUZIA_PAF_ALARMS = [
   { item: "176366", key: "cardPart2702_alarmLossLine1.[1302]" },
   { item: "176790", key: "cardPart2702_alarmLossLine1.[1312]" },
