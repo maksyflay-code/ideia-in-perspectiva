@@ -36,8 +36,8 @@ export const PADTEC_RING_SEGMENTS: [string, string][] = [
 export const PADTEC_SEGMENT_MONITORING: { a: string; b: string; item: string; key: string }[] = [
   { a: "juazeiro", b: "picos", item: "141616", key: "cardPart2702_alarmLossLine1.[1320]" },
   { a: "picos", b: "caninde", item: "141611", key: "cardPart2702_alarmLossLine1.[1292]" },
-  { a: "caninde", b: "sobral", item: "157291", key: "cardPart2702_alarmLossLine1.[1297]" },
-  { a: "sobral", b: "fortaleza", item: "157292", key: "cardPart2702_alarmLossLine2.[1297]" },
+  { a: "caninde", b: "sobral", item: "141615", key: "cardPart2702_alarmLossLine1.[1317]" },
+  { a: "sobral", b: "fortaleza", item: "141621", key: "cardPart2702_alarmLossLine2.[1317]" },
   // Direct neighbours whose two ends show matching chromatic dispersion (same fiber span).
   { a: "juazeiro", b: "vilanova", item: "162237", key: "cardPart2762_alarmLossLine2.[763]" },
   { a: "vilanova", b: "juazeirodonorte", item: "162222", key: "cardPart2762_alarmLossLine1.[763]" },
