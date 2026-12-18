@@ -65,6 +65,23 @@ describe("Correção do novo TM de Sobral e LAG de Picos", () => {
     d.close();
   });
 
+  it("encontra Fortaleza mesmo com outra grafia do ponto e ignora os demais vizinhos de Sobral", async () => {
+    const d = await database();
+    d.exec("UPDATE pops SET name='padtec-fortaleza-(globenet)' WHERE id=5; INSERT INTO pops VALUES(6,'padtec-camocim'); INSERT INTO links VALUES(300,4,6,10,'','','interface','','','');");
+    expect(await applySobralCorrections(d as unknown as Db)).toEqual({ updated: 3, unchanged: 0 });
+    expect(d.prepare("SELECT zabbix_item FROM links WHERE id=209").get()).toMatchObject({ zabbix_item: "141621" });
+    expect(d.prepare("SELECT zabbix_item FROM links WHERE id=300").get()).toMatchObject({ zabbix_item: "" });
+    d.close();
+  });
+
+  it("lista as ligações de Sobral quando não reconhece o trecho de Fortaleza", async () => {
+    const d = await database();
+    d.exec("UPDATE pops SET name='padtec-tecto' WHERE id=5");
+    await expect(applySobralCorrections(d as unknown as Db)).rejects.toThrow("padtec-tecto (item 157292)");
+    expect(d.prepare("SELECT zabbix_item FROM links WHERE id=35").get()).toMatchObject({ zabbix_item: "169044" });
+    d.close();
+  });
+
   it("recusa LAG sem leitura atual antes de abrir a transação", async () => {
     const d = await database();
     vi.mocked(queryZabbix).mockResolvedValue([]);

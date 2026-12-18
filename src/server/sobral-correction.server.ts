@@ -6,8 +6,10 @@ import type { Link, Pop } from "@/lib/network.types";
 
 type Correction = {
   label: string;
-  a: string[];
-  b: string[];
+  /** Exact technical name of the end that owns the monitored item. */
+  a: string;
+  /** Recognises the other end by its normalized name, since site spellings vary between installs. */
+  b: (name: string) => boolean;
   oldItem: string;
   host: string;
   item: string;
@@ -18,24 +20,36 @@ type Correction = {
 
 const CORRECTIONS: Correction[] = [
   {
-    label: "Juazeiro × Picos", a: ["sw-juazeiro"], b: ["sw-picos"], oldItem: "169044",
+    label: "Juazeiro × Picos", a: "sw-juazeiro", b: (n) => n === "swpicos", oldItem: "169044",
     host: "sw-juazeiro", item: "188252", key: "net.if.status[ifOperStatus.83886084]", kind: "interface", down: "",
   },
   {
-    label: "Canindé × Sobral", a: ["padtec-caninde"], b: ["padtec-sobral"], oldItem: "157291",
+    label: "Canindé × Sobral", a: "padtec-sobral", b: (n) => n === "padteccaninde", oldItem: "157291",
     host: PADTEC_MONITOR_HOST, item: "141615", key: "cardPart2702_alarmLossLine1.[1317]", kind: "padtec_loss", down: "1",
   },
   {
-    label: "Sobral × Fortaleza", a: ["padtec-sobral"], b: ["padtec-globenet", "padtec-fortaleza-globenet", "padtec-fortaleza"], oldItem: "157292",
+    label: "Sobral × Fortaleza", a: "padtec-sobral", b: (n) => n.startsWith("padtec") && (n.includes("globenet") || n.includes("fortaleza")), oldItem: "157292",
     host: PADTEC_MONITOR_HOST, item: "141621", key: "cardPart2702_alarmLossLine2.[1317]", kind: "padtec_loss", down: "1",
   },
 ];
 
-function endpoint(pops: Pick<Pop, "id" | "name">[], aliases: string[], label: string) {
-  const matches = pops.filter((pop) => aliases.includes(pop.name));
-  const match = matches[0];
-  if (matches.length !== 1 || !match) throw new Error(`${label}: cadastro do ponto ${aliases[0]} ausente ou duplicado`);
-  return match.id;
+const norm = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]/g, "");
+
+/** Finds the link by its owning end, the far end's name and the reviewed item, never by a guessed spelling. */
+function findLink(pops: Pick<Pop, "id" | "name">[], links: Link[], c: Correction) {
+  const owners = pops.filter((pop) => pop.name === c.a);
+  const owner = owners[0];
+  if (owners.length !== 1 || !owner) throw new Error(`${c.label}: cadastro do ponto ${c.a} ausente ou duplicado`);
+  const names = new Map(pops.map((pop) => [pop.id, pop.name]));
+  const other = (link: Link) => names.get(link.from_pop === owner.id ? link.to_pop : link.from_pop) ?? "";
+  const touching = links.filter((link) => link.from_pop === owner.id || link.to_pop === owner.id);
+  const matches = touching.filter((link) => c.b(norm(other(link))));
+  const link = matches[0];
+  if (matches.length !== 1 || !link) {
+    const seen = touching.map((l) => `${other(l)} (item ${l.zabbix_item || "vazio"})`).join(", ") || "nenhuma";
+    throw new Error(`${c.label}: ligação ${matches.length ? "duplicada" : "não encontrada"}. Ligações de ${c.a}: ${seen}`);
+  }
+  return link;
 }
 
 /** Applies only the three reviewed replacements, after validating every live item. */
@@ -70,12 +84,7 @@ export async function applySobralCorrections(d: Db) {
     let unchanged = 0;
 
     for (const correction of CORRECTIONS) {
-      const from = endpoint(pops, correction.a, correction.label);
-      const to = endpoint(pops, correction.b, correction.label);
-      const matches = links.filter((link) =>
-        (link.from_pop === from && link.to_pop === to) || (link.from_pop === to && link.to_pop === from));
-      const link = matches[0];
-      if (matches.length !== 1 || !link) throw new Error(`${correction.label}: ligação ausente ou duplicada`);
+      const link = findLink(pops, links, correction);
       if (link.zabbix_item !== correction.oldItem && link.zabbix_item !== correction.item)
         throw new Error(`${correction.label}: o item atual ${link.zabbix_item || "vazio"} não é o antigo ${correction.oldItem}; revise manualmente`);
 
