@@ -1,4 +1,6 @@
 # Tarefas
+- [x] Criar botão admin para validar no Zabbix e aplicar as três correções de Sobral/Picos em uma transação, preservando distâncias, Rx e histórico; 222 testes passaram e compilação sem erros.
+- [ ] Executar o botão na VM após atualizar e conferir as três linhas no mapa; Zabbix e cadastro reais disponíveis somente na rede do usuário.
 - [x] Analisar coleta completa de 128 hosts/7.222 itens: confirmar Pin TM400/800 nunca coletado e não suportado; listar pendências ópticas por porta; incluir Pin de cada SFP nos reparos SPVL preservando status, com 217 testes passando.
 - [ ] Conferir reparos SPVL na VM após atualização; corrigir itens ópticos não suportados no Zabbix depende da mensagem de erro e OID da nova coleta somente leitura.
 - [x] Reparos: limite 0 tratado como não informado; Padtec usa o Pin da mesma placa/Line e, quando o valor atual é 0, mantém o item para buscar o antes sem mostrar 0 dBm; 216 testes passaram.

@@ -9,6 +9,7 @@ import LinkMonitorFields from "@/components/LinkMonitorFields";
 import DwdmImport from "@/components/DwdmImport";
 import Brand from "@/components/Brand";
 import AlarmTriage from "@/components/AlarmTriage";
+import SobralCorrection from "@/components/SobralCorrection";
 import { Button } from "@/components/ui/button";
 
 export const Route = createFileRoute("/admin")({
@@ -444,6 +445,7 @@ function LinksTab({ net, onChange }: { net: Network; onChange: () => void }) {
             <button className={btn} disabled={s.busy || net.pops.length < 2}>Salvar</button>
             {edit && <button type="button" className={ghost} onClick={() => setEdit(null)}>Cancelar</button>}
           </div>
+          <SobralCorrection />
         </form>
       }
       list={

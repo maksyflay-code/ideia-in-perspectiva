@@ -349,3 +349,9 @@ export const applyLagRxPorts = createServerFn({ method: "POST" })
     const service = await import("@/server/lag-rx.server");
     return service.applyLagRx(await db(), data.selections);
   });
+
+export const applySobralCorrections = createServerFn({ method: "POST" }).handler(async () => {
+  await (await auth()).requireAdmin();
+  const service = await import("@/server/sobral-correction.server");
+  return service.applySobralCorrections(await db());
+});
