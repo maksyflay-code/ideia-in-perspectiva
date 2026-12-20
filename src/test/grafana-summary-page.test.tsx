@@ -23,7 +23,7 @@ describe("Resumo Grafana com leituras", () => {
     expect(screen.getByText("-40,00")).toBeInTheDocument();
     expect(screen.getByRole("region", { name: "Histórico da porta" })).toBeInTheDocument();
     expect(screen.getByText(/2 amostras reais/)).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "ECI", exact: true }));
+    fireEvent.click(screen.getByRole("button", { name: /^ECI$/ }));
     expect(nav).toHaveBeenCalled();
   });
 });
