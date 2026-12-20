@@ -1,4 +1,6 @@
 # Tarefas
+- [x] Criar Resumo Grafana com 91 definições ópticas dos painéis exportados, leitura atual e histórico por porta; acesso e filtros conferidos no navegador.
+- [ ] Conferir as leituras reais do Resumo Grafana após atualizar a VM; Zabbix só está acessível na rede do usuário.
 - [x] Limitar o Rx anterior à falha às últimas 48 horas, revalidando referências antigas fora da janela sem alterar o depois; 12 testes de rompimentos passaram.
 - [x] Criar botão admin para validar no Zabbix e aplicar as três correções de Sobral/Picos em uma transação, preservando distâncias, Rx e histórico; 222 testes passaram e compilação sem erros.
 - [ ] Executar o botão na VM após atualizar e conferir as três linhas no mapa; Zabbix e cadastro reais disponíveis somente na rede do usuário.
