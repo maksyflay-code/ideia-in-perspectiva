@@ -13,10 +13,14 @@ export default function OutagesPanel({
   data,
   network,
   onFocus,
+  recoveredLimit,
+  repairsOnly = false,
 }: {
   data: OutagesResult | undefined;
   network: Network;
   onFocus: (lng: number, lat: number) => void;
+  recoveredLimit?: number;
+  repairsOnly?: boolean;
 }) {
   const entries = (list: Outage[]) => list.flatMap((outage) => {
     const link = network.links.find((item) => item.id === outage.linkId);
@@ -26,10 +30,11 @@ export default function OutagesPanel({
     return from && to ? [{ outage, from, to }] : [];
   });
   const active = entries(data?.active ?? []);
-  const recovered = entries(data?.recovered ?? []);
+  const recovered = entries(data?.recovered ?? []).sort((a, b) => (b.outage.recoveredAt ?? 0) - (a.outage.recoveredAt ?? 0)).slice(0, recoveredLimit);
 
   return (
-    <section aria-label="Rompimentos" className="mb-3 border-b pb-3">
+    <section aria-label={repairsOnly ? "Reparos recentes" : "Rompimentos"} className="mb-3 border-b pb-3">
+      {!repairsOnly && <>
       <p className="mb-2 px-1 font-mono text-[11px] uppercase tracking-wider text-muted-foreground">
         Rompimentos ({active.length})
       </p>
@@ -52,6 +57,9 @@ export default function OutagesPanel({
           <span className="block text-muted-foreground">{outage.message}</span>
         </button>
       ))}
+      </>}
+      {repairsOnly && data?.error && <p role="alert" className="text-sm text-destructive">{data.error}</p>}
+      {repairsOnly && data && !data.error && !recovered.length && <p className="text-sm text-muted-foreground">Nenhum reparo de switch registrado.</p>}
       {recovered.length > 0 && (
         <div className="mt-3">
           <p className="mb-2 px-1 font-mono text-[11px] uppercase tracking-wider text-muted-foreground">Reparos recentes</p>

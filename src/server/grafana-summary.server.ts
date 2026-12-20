@@ -1,5 +1,5 @@
 import { grafanaCatalog } from "@/lib/grafana-catalog";
-import { opticalReading, type OpticalItem, type SummaryResult, type OpticalHistory } from "@/lib/grafana-summary";
+import { compareSignal48h, opticalReading, type OpticalItem, type SummaryResult, type OpticalHistory } from "@/lib/grafana-summary";
 import { queryZabbix } from "./zabbix.server";
 
 async function resolveItems() {
@@ -15,10 +15,24 @@ export async function readGrafanaSummary(): Promise<SummaryResult> {
   const now = Math.floor(Date.now() / 1000);
   try {
     const find = await resolveItems();
-    return { updatedAt: now, error: "", rows: grafanaCatalog.map((row) => {
-      const item = find(row.host, row.item);
-      return { ...row, ...opticalReading(item, now), itemid: item?.itemid ?? null };
-    }) };
+    const rows: SummaryResult["rows"] = [];
+    // Limit requests within this invocation, without shared caches or queues.
+    for (let offset = 0; offset < grafanaCatalog.length; offset += 4) {
+      rows.push(...await Promise.all(grafanaCatalog.slice(offset, offset + 4).map(async (row) => {
+        const item = find(row.host, row.item);
+        const reading = opticalReading(item, now);
+        let comparison = compareSignal48h([], reading, now);
+        if (item && reading.state === "reading" && ["0", "3"].includes(item.value_type)) {
+          try {
+            const history = await queryZabbix("history.get", { output: ["clock", "value"], history: Number(item.value_type), itemids: [item.itemid], time_from: now - 48 * 3600, time_till: now, sortfield: "clock", sortorder: "ASC", limit: 2000 }) as { clock: string; value: string }[];
+            const points = history.filter((p) => p.value.trim()).map((p) => ({ clock: Number(p.clock), value: Number(p.value) / (item.units === "mdBm" ? 1000 : 1) }));
+            comparison = compareSignal48h(points, reading, now);
+          } catch { /* Keep the current reading even when this port has no history. */ }
+        }
+        return { ...row, ...reading, itemid: item?.itemid ?? null, comparison };
+      })));
+    }
+    return { updatedAt: now, error: "", rows };
   } catch {
     return { updatedAt: now, error: "Não foi possível consultar o Zabbix. Confira a conexão da VM.", rows: [] };
   }

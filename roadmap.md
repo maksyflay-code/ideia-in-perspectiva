@@ -1,4 +1,6 @@
 # Tarefas
+- [x] Comparar potência de entrada nas últimas 48 horas no Resumo Grafana, mostrando melhora/piora/igual por porta; regras testadas, dados reais dependem da VM.
+- [x] Limitar o mapa SW aos cinco últimos reparos e criar aba separada para os reparos dos switches; limite testado e navegação conferida no computador/celular.
 - [x] Criar Resumo Grafana com 91 definições ópticas dos painéis exportados, leitura atual e histórico por porta; acesso e filtros conferidos no navegador.
 - [ ] Conferir as leituras reais do Resumo Grafana após atualizar a VM; Zabbix só está acessível na rede do usuário.
 - [x] Limitar o Rx anterior à falha às últimas 48 horas, revalidando referências antigas fora da janela sem alterar o depois; 12 testes de rompimentos passaram.

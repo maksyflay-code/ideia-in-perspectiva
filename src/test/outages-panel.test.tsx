@@ -22,6 +22,19 @@ const data: OutagesResult = {
 };
 
 describe("Navegação pelos rompimentos", () => {
+  it("limita aos cinco reparos mais recentes sem limitar rompimentos ativos", () => {
+    const repairs = Array.from({ length: 8 }, (_, i) => ({ ...data.recovered[0]!, id: i + 1, recoveredAt: 1200 + i }));
+    const view = render(<OutagesPanel data={{ active: [{ ...repairs[0]!, id: 20, recoveredAt: null }], recovered: repairs }} network={network} recoveredLimit={5} onFocus={vi.fn()} />);
+    expect(view.getAllByRole("button")).toHaveLength(6);
+    expect(view.getAllByText(/Normalizado em/)).toHaveLength(5);
+    expect(view.getByText(/Desde/)).toBeVisible();
+  });
+  it("mostra os demais reparos na aba exclusiva sem os rompimentos", () => {
+    const repairs = Array.from({ length: 8 }, (_, i) => ({ ...data.recovered[0]!, id: i + 1, recoveredAt: 1200 + i }));
+    const view = render(<OutagesPanel data={{ active: [{ ...repairs[0]!, id: 20, recoveredAt: null }], recovered: repairs }} network={network} repairsOnly onFocus={vi.fn()} />);
+    expect(view.getAllByRole("button")).toHaveLength(8);
+    expect(view.queryByText(/Desde/)).toBeNull();
+  });
   it("leva ao trecho exato do reparo selecionado", () => {
     const onFocus = vi.fn();
     const view = render(<OutagesPanel data={data} network={network} onFocus={onFocus} />);

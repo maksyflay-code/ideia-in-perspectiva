@@ -13,6 +13,7 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as AdminRouteImport } from './routes/admin'
 import { Route as DwdmRouteImport } from './routes/dwdm'
 import { Route as LoginRouteImport } from './routes/login'
+import { Route as ReparosRouteImport } from './routes/reparos'
 import { Route as ResumoGrafanaRouteImport } from './routes/resumo-grafana'
 
 const IndexRoute = IndexRouteImport.update({
@@ -35,6 +36,11 @@ const LoginRoute = LoginRouteImport.update({
   path: '/login',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ReparosRoute = ReparosRouteImport.update({
+  id: '/reparos',
+  path: '/reparos',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ResumoGrafanaRoute = ResumoGrafanaRouteImport.update({
   id: '/resumo-grafana',
   path: '/resumo-grafana',
@@ -46,6 +52,7 @@ export interface FileRoutesByFullPath {
   '/admin': typeof AdminRoute
   '/dwdm': typeof DwdmRoute
   '/login': typeof LoginRoute
+  '/reparos': typeof ReparosRoute
   '/resumo-grafana': typeof ResumoGrafanaRoute
 }
 export interface FileRoutesByTo {
@@ -53,6 +60,7 @@ export interface FileRoutesByTo {
   '/admin': typeof AdminRoute
   '/dwdm': typeof DwdmRoute
   '/login': typeof LoginRoute
+  '/reparos': typeof ReparosRoute
   '/resumo-grafana': typeof ResumoGrafanaRoute
 }
 export interface FileRoutesById {
@@ -61,14 +69,23 @@ export interface FileRoutesById {
   '/admin': typeof AdminRoute
   '/dwdm': typeof DwdmRoute
   '/login': typeof LoginRoute
+  '/reparos': typeof ReparosRoute
   '/resumo-grafana': typeof ResumoGrafanaRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/admin' | '/dwdm' | '/login' | '/resumo-grafana'
+  fullPaths:
+    '/' | '/admin' | '/dwdm' | '/login' | '/reparos' | '/resumo-grafana'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/admin' | '/dwdm' | '/login' | '/resumo-grafana'
-  id: '__root__' | '/' | '/admin' | '/dwdm' | '/login' | '/resumo-grafana'
+  to: '/' | '/admin' | '/dwdm' | '/login' | '/reparos' | '/resumo-grafana'
+  id:
+    | '__root__'
+    | '/'
+    | '/admin'
+    | '/dwdm'
+    | '/login'
+    | '/reparos'
+    | '/resumo-grafana'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -76,6 +93,7 @@ export interface RootRouteChildren {
   AdminRoute: typeof AdminRoute
   DwdmRoute: typeof DwdmRoute
   LoginRoute: typeof LoginRoute
+  ReparosRoute: typeof ReparosRoute
   ResumoGrafanaRoute: typeof ResumoGrafanaRoute
 }
 
@@ -109,6 +127,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof LoginRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/reparos': {
+      id: '/reparos'
+      path: '/reparos'
+      fullPath: '/reparos'
+      preLoaderRoute: typeof ReparosRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/resumo-grafana': {
       id: '/resumo-grafana'
       path: '/resumo-grafana'
@@ -124,6 +149,7 @@ const rootRouteChildren: RootRouteChildren = {
   AdminRoute: AdminRoute,
   DwdmRoute: DwdmRoute,
   LoginRoute: LoginRoute,
+  ReparosRoute: ReparosRoute,
   ResumoGrafanaRoute: ResumoGrafanaRoute,
 }
 export const routeTree = rootRouteImport

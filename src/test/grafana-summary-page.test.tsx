@@ -7,7 +7,7 @@ vi.mock("@tanstack/react-router", () => ({
 }));
 vi.mock("@tanstack/react-query", () => ({
   useSuspenseQuery: () => ({ data: { updatedAt: 1000, error: "", rows: [
-    { id: "1", family: "Padtec", host: "Padtec - Servidor", item: "PINHOES Pin SFP 1", title: "PINHOES", itemid: "21", state: "reading", value: -24, clock: 1000 },
+    { id: "1", family: "Padtec", host: "Padtec - Servidor", item: "PINHOES Pin SFP 1", title: "PINHOES", itemid: "21", state: "reading", value: -24, clock: 1000, comparison: { state: "improved", delta: 1, baseline: { value: -25, clock: 100 } } },
     { id: "2", family: "Padtec", host: "Padtec - Servidor", item: "PINHOES Pin SFP 2", title: "PINHOES", itemid: "22", state: "no-light", value: -40, clock: 1000 },
   ] }, isFetching: false, refetch: vi.fn() }),
   useQuery: () => ({ data: { from: 100, to: 1000, points: [{ clock: 100, value: -25 }, { clock: 1000, value: -24 }], error: "", partial: false }, refetch: vi.fn() }),
@@ -21,6 +21,8 @@ describe("Resumo Grafana com leituras", () => {
     render(<Page />);
     expect(screen.getByText("-24,00")).toBeInTheDocument();
     expect(screen.getByText("-40,00")).toBeInTheDocument();
+    expect(screen.getByText("48 horas · Melhorou 1,00 dB")).toBeInTheDocument();
+    expect(screen.getByText("48 horas · Sem comparação")).toBeInTheDocument();
     expect(screen.getByRole("region", { name: "Histórico da porta" })).toBeInTheDocument();
     expect(screen.getByText(/2 amostras reais/)).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: /^ECI$/ }));

@@ -10,6 +10,17 @@ export function opticalReading(item: OpticalItem | undefined, now: number): Opti
   if (value === 0) return { state: "unavailable", value: null, clock };
   return { state: value <= -40 ? "no-light" : "reading", value, clock };
 }
-export type SummaryRow = OpticalReading & { id: string; family: string; host: string; item: string; title: string; itemid: string | null };
+export type SignalComparison = { state: "improved" | "worsened" | "unchanged" | "unavailable"; delta: number | null; baseline: { clock: number; value: number } | null };
+export function compareSignal48h(points: { clock: number; value: number }[], current: OpticalReading, now: number): SignalComparison {
+  const empty: SignalComparison = { state: "unavailable", delta: null, baseline: null };
+  if (current.state !== "reading" || current.value === null || current.clock === null || current.clock > now || now - current.clock > 300) return empty;
+  const currentClock = current.clock;
+  const baseline = points.filter((p) => Number.isFinite(p.value) && Number.isFinite(p.clock) && p.value !== 0 && p.value > -40 && p.clock >= now - 48 * 3600 && p.clock < currentClock).sort((a, b) => a.clock - b.clock)[0];
+  if (!baseline) return empty;
+  // Compare the same two-decimal precision displayed to the operator.
+  const delta = (Math.round(current.value * 100) - Math.round(baseline.value * 100)) / 100;
+  return { state: delta > 0 ? "improved" : delta < 0 ? "worsened" : "unchanged", delta, baseline };
+}
+export type SummaryRow = OpticalReading & { id: string; family: string; host: string; item: string; title: string; itemid: string | null; comparison: SignalComparison };
 export type SummaryResult = { rows: SummaryRow[]; updatedAt: number; error: string };
 export type OpticalHistory = { points: { clock: number; value: number }[]; from: number; to: number; partial: boolean; error: string };
