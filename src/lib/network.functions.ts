@@ -185,7 +185,7 @@ export const getAttenuationStatus = createServerFn({ method: "GET" }).handler(as
   const links = d.prepare("SELECT * FROM links ORDER BY id").all() as Link[];
   const sw = filterNetwork({ pops, links, channels: [] }, "sw").links.filter((l) => l.zabbix_item.trim() && (l.monitor_kind ?? "interface").startsWith("interface"));
   const z = await import("@/server/zabbix.server");
-  try { return { ...(await z.getAttenuation(sw)), error: undefined as string | undefined }; }
+  try { return { ...(await z.getAttenuation(sw, pops)), error: undefined as string | undefined }; }
   catch { return { byLink: {}, low: [], samples: {}, error: "Não foi possível ler a potência óptica" }; }
 });
 
@@ -204,7 +204,7 @@ export const getOutagesStatus = createServerFn({ method: "GET" }).handler(async 
   if (status.enabled && !status.error) {
     try {
       const { combineStatus } = await import("./attenuation");
-      const attenuation = await z.getAttenuation(sw);
+      const attenuation = await z.getAttenuation(sw, pops);
       samples = attenuation.samples;
       for (const link of sw) {
         const combined = combineStatus(byLink[String(link.id)], attenuation.byLink[String(link.id)]);

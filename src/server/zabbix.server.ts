@@ -255,8 +255,12 @@ export async function listDwdmItems(kind: DwdmKind): Promise<DiscoveryItem[]> {
 }
 
 
-/** Switch-port Rx vs each module's own low threshold, including every physical member of a port group. */
-export async function getAttenuation(links: Link[]) {
+/**
+ * Switch-port Rx vs each module's own low threshold, including every physical member of a port group.
+ * With `pops`, repair samples also carry the Rx of the port on the other end of the same link; status stays local-only.
+ */
+export async function getAttenuation(links: Link[], pops: { id: number; name: string }[] = []) {
+  const { matchFarPort, switchSite } = await import("@/lib/far-port");
   const { attenuationStatus, combineStatus, interfacePrefix } = await import("@/lib/attenuation");
   const c = cfg();
   const byLink: Record<string, LinkStatus> = {};
@@ -271,8 +275,23 @@ export async function getAttenuation(links: Link[]) {
   const ports = (await call(c, "item.get", { output: ["itemid", "hostid", "name"], itemids: ids, selectHosts: ["host"] })) as { itemid: string; hostid: string; name: string; hosts?: { host: string }[] }[];
   const hostids = [...new Set(ports.map((p) => p.hostid))];
   if (!hostids.length) return { byLink, low, samples };
+  const popName = new Map(pops.map((p) => [p.id, p.name]));
+  const isSwitch = (name: string | undefined): name is string => !!name && name.startsWith("sw-");
+  const ends = (l: Link) => [popName.get(l.from_pop), popName.get(l.to_pop)].filter(isSwitch);
+  const sites = pops.filter((p) => isSwitch(p.name)).map((p) => switchSite(p.name));
+  const farNames = [...new Set(links.flatMap((l) => (ends(l).length === 2 ? ends(l) : [])))];
+  const hostIdByName = new Map<string, string>();
+  if (farNames.length) {
+    try {
+      const found = (await call(c, "host.get", { output: ["hostid", "host"], filter: { host: farNames } })) as { hostid: string; host: string }[];
+      for (const h of found) hostIdByName.set(h.host, h.hostid);
+    } catch {
+      // The far end is an extra reading; without it the local port still reports as before.
+    }
+  }
   const optical = (await call(c, "item.get", {
-    output: ["itemid", "hostid", "name", "key_", "lastvalue", "lastclock", "value_type"], hostids,
+    output: ["itemid", "hostid", "name", "key_", "lastvalue", "lastclock", "value_type"],
+    hostids: [...new Set([...hostids, ...hostIdByName.values()])],
     search: { key_: ["laneRxPower", "optMdlRxSignalLow"] }, searchByAny: true, filter: { status: 0 },
   })) as { itemid: string; hostid: string; name: string; key_: string; lastvalue: string; lastclock: string; value_type: string }[];
   const readings = new Map<string, { rx?: string; threshold?: string; clock?: string; rxItemId?: string; historyType?: number }>();
@@ -289,8 +308,11 @@ export async function getAttenuation(links: Link[]) {
   }
   const byId = new Map(ports.map((p) => [p.itemid, p]));
   const rxKey = new Map(optical.filter((o) => o.key_.startsWith("laneRxPower")).map((o) => [o.itemid, { hostid: o.hostid, name: o.name }]));
+  const rxByHost = new Map<string, { itemid: string; name: string }[]>();
+  for (const o of optical) if (o.key_.startsWith("laneRxPower")) rxByHost.set(o.hostid, [...(rxByHost.get(o.hostid) ?? []), { itemid: o.itemid, name: o.name }]);
   for (const l of links) {
     const linkSamples: import("@/lib/outages").RepairOpticalSample[] = [];
+    const farSamples: import("@/lib/outages").RepairOpticalSample[] = [];
     let combined: LinkStatus | undefined;
     const lagHost = byId.get(portIds(l)[0] ?? "")?.hosts?.[0]?.host ?? l.zabbix_host;
     const members = rxIds(l).flatMap((id) => {
@@ -307,12 +329,30 @@ export async function getAttenuation(links: Link[]) {
       if (r?.rxItemId && historyType !== undefined && Number.isFinite(rx) && Number.isFinite(threshold) && Number.isFinite(clock) && Number.isFinite(historyType)) {
         linkSamples.push({ rx, threshold, clock, rxItemId: r.rxItemId, historyType, host, port });
       }
+      // Other end of the same cable: only for repair comparison, never for status or the low-signal list.
+      const pair = ends(l);
+      const farHost = pair.length === 2 && pair.includes(host) ? pair.find((name) => name !== host) : undefined;
+      const farId = farHost ? hostIdByName.get(farHost) : undefined;
+      if (farHost && farId && r?.rxItemId) {
+        const other = matchFarPort(p.name, switchSite(host), switchSite(farHost), rxByHost.get(p.hostid) ?? [], rxByHost.get(farId) ?? [], sites);
+        const fr = other ? readings.get(farId + "|" + interfacePrefix(other.name)) : undefined;
+        const frx = Number(fr?.rx), fclock = Number(fr?.clock), fth = Number(fr?.threshold ?? 0);
+        if (other && fr?.rxItemId && fr.historyType !== undefined && Number.isFinite(frx) && Number.isFinite(fclock) && fclock > 0) {
+          farSamples.push({
+            rx: frx, threshold: Number.isFinite(fth) ? fth : 0, clock: fclock, rxItemId: fr.rxItemId, historyType: fr.historyType,
+            host: farHost, port: other.name.replace(/:[^:]*$/, "").trim(),
+            // -40 is the module's "no light" floor, not a reading to present as the repaired signal.
+            ...(frx <= -40 ? { hasReading: false } : {}),
+          });
+        }
+      }
       const st = attenuationStatus(r);
       if (!st) continue;
       combined = combineStatus(combined, st);
       if (st.state === "down" || st.state === "degraded")
         low.push({ linkId: l.id, host, port, rx, threshold, state: st.state });
     }
+    for (const f of farSamples) if (!linkSamples.some((s) => s.rxItemId === f.rxItemId)) linkSamples.push(f);
     if (linkSamples.length) samples[String(l.id)] = linkSamples;
     if (combined) byLink[String(l.id)] = combined;
   }

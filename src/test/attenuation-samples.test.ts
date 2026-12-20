@@ -186,3 +186,35 @@ describe("Histórico óptico do trecho", () => {
     expect(result["3"]?.map((s) => [s.rxItemId, s.rx, s.threshold])).toEqual([["161759", -8.03, -40], ["161760", -7.05, -40]]);
   });
 });
+
+describe("Sinal das duas pontas do trecho", () => {
+  it("inclui o Rx de sw-satirodias ao lado do de sw-pataiba, sem mudar o estado da linha", async () => {
+    vi.stubEnv("ZABBIX_URL", "https://zabbix.test");
+    vi.stubEnv("ZABBIX_USER", "test-user");
+    vi.stubEnv("ZABBIX_PASSWORD", "test-password");
+    const clock = String(Math.floor(Date.now() / 1000));
+    const port = (itemid: string, hostid: string, label: string, rx: string) => [
+      { itemid, hostid, name: `Interface ten-gigabit-ethernet-1/1/5 - ${label}: Optical module rx power`, key_: `laneRxPower[${itemid}]`, lastvalue: rx, lastclock: clock, value_type: "0" },
+      { itemid: itemid + "9", hostid, name: `Interface ten-gigabit-ethernet-1/1/5 - ${label}: Optical module rx power threshold`, key_: `optMdlRxSignalLow[${itemid}]`, lastvalue: "-26.02", lastclock: clock, value_type: "0" },
+    ];
+    const fetchMock = vi.fn(async (_url: unknown, init: RequestInit) => {
+      const { method, params } = JSON.parse(String(init.body));
+      let result: unknown = [];
+      if (method === "user.login") result = "test-token";
+      if (method === "host.get") result = [{ hostid: "100", host: "sw-pataiba" }, { hostid: "200", host: "sw-satirodias" }];
+      if (method === "item.get" && params.itemids) result = [{
+        itemid: "500", hostid: "100", name: "Interface ten-gigabit-ethernet-1/1/5 - SATIRODIAS1: Operational status", hosts: [{ host: "sw-pataiba" }],
+      }];
+      // The far port sits at the limit: it must not change the color of the line.
+      if (method === "item.get" && params.hostids) result = [...port("900", "100", "SATIRODIAS1", "-11.12"), ...port("901", "200", "PATAIBA1", "-26.5")];
+      return new Response(JSON.stringify({ result }));
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    const link: Link = { id: 70, from_pop: 1, to_pop: 2, distance_km: 30, zabbix_host: "sw-pataiba", zabbix_item: "500", monitor_kind: "interface" };
+    const { getAttenuation } = await import("@/server/zabbix.server");
+    const result = await getAttenuation([link], [{ id: 1, name: "sw-pataiba" }, { id: 2, name: "sw-satirodias" }]);
+    expect(result.samples["70"]?.map((s) => [s.host, s.rx, s.rxItemId])).toEqual([["sw-pataiba", -11.12, "900"], ["sw-satirodias", -26.5, "901"]]);
+    expect(result.byLink["70"]?.state).toBe("up");
+    expect(result.low).toEqual([]);
+  });
+});
