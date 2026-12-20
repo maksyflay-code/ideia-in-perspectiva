@@ -13,7 +13,7 @@ vi.mock("@tanstack/react-query", () => ({
   useQuery: () => ({ data: { from: 100, to: 1000, points: [{ clock: 100, value: -25 }, { clock: 1000, value: -24 }], error: "", partial: false }, refetch: vi.fn() }),
   queryOptions: (o: unknown) => o,
 }));
-vi.mock("recharts", () => ({ ResponsiveContainer: ({ children }: { children: React.ReactNode }) => <div>{children}</div>, LineChart: () => <div>Gráfico</div>, Line: () => null, XAxis: () => null, YAxis: () => null, Tooltip: () => null }));
+vi.mock("recharts", () => ({ ResponsiveContainer: ({ children }: { children: React.ReactNode }) => <div>{children}</div>, LineChart: () => <div>Gráfico</div>, Line: () => null, XAxis: () => null, YAxis: () => null, Tooltip: () => null, CartesianGrid: () => null }));
 import { Route } from "@/routes/resumo-grafana";
 describe("Resumo Grafana com leituras", () => {
   it("mostra portas separadas, valores reais e histórico selecionado", () => {
