@@ -1,4 +1,5 @@
 # Tarefas
+- [x] Limitar o Rx anterior à falha às últimas 48 horas, revalidando referências antigas fora da janela sem alterar o depois; 12 testes de rompimentos passaram.
 - [x] Criar botão admin para validar no Zabbix e aplicar as três correções de Sobral/Picos em uma transação, preservando distâncias, Rx e histórico; 222 testes passaram e compilação sem erros.
 - [ ] Executar o botão na VM após atualizar e conferir as três linhas no mapa; Zabbix e cadastro reais disponíveis somente na rede do usuário.
 - [x] Analisar coleta completa de 128 hosts/7.222 itens: confirmar Pin TM400/800 nunca coletado e não suportado; listar pendências ópticas por porta; incluir Pin de cada SFP nos reparos SPVL preservando status, com 217 testes passando.

@@ -270,13 +270,15 @@ export async function syncEventTimes(db: Db, links: Link[]) {
   }
 }
 
-/** Last healthy Rx before detection; failed/-40 readings are never presented as the pre-repair reference. */
+const BEFORE_WINDOW_SECONDS = 48 * 60 * 60;
+
+/** Last healthy Rx within 48 hours before the failure; never use failed/-40 readings. */
 async function lastHealthyBefore(rxItemId: string, historyType: number, threshold: number, startedAt: number) {
   const history = await queryZabbix("history.get", {
     output: "extend",
     history: historyType,
     itemids: [rxItemId],
-    time_from: Math.max(0, startedAt - 7 * 86400),
+    time_from: Math.max(0, startedAt - BEFORE_WINDOW_SECONDS),
     time_till: startedAt,
     sortfield: "clock",
     sortorder: "DESC",
@@ -286,12 +288,20 @@ async function lastHealthyBefore(rxItemId: string, historyType: number, threshol
   const floor = threshold === 0 ? -40 : threshold;
   const healthy = history.find((entry) => {
     const value = Number(entry.value);
-    return entry.value !== "" && Number.isFinite(value) && value > floor && (threshold !== 0 || value !== 0);
+    const clock = Number(entry.clock);
+    return Number.isFinite(clock) && clock >= Math.max(0, startedAt - BEFORE_WINDOW_SECONDS) && clock <= startedAt
+      && entry.value !== "" && Number.isFinite(value) && value > floor && (threshold !== 0 || value !== 0);
   });
   return healthy ? { rx: Number(healthy.value), clock: Number(healthy.clock) } : null;
 }
 
 export async function fillBeforeSignals(db: Db) {
+  // Recheck references saved under the former, wider window without touching recovery readings.
+  db.prepare(`UPDATE outage_ports SET before_rx=NULL,before_clock=NULL,before_checked=0
+    WHERE before_clock IS NOT NULL AND EXISTS (SELECT 1 FROM outages o WHERE o.id=outage_ports.outage_id
+      AND (outage_ports.before_clock < o.started_at - ? OR outage_ports.before_clock > o.started_at))`).run(BEFORE_WINDOW_SECONDS);
+  db.prepare(`UPDATE outages SET before_rx=NULL,before_clock=NULL,before_checked=0
+    WHERE before_clock IS NOT NULL AND (before_clock < started_at - ? OR before_clock > started_at)`).run(BEFORE_WINDOW_SECONDS);
   const pendingPorts = db.prepare(`SELECT p.id,p.outage_id,p.rx_itemid,p.history_type,p.threshold,o.started_at
     FROM outage_ports p JOIN outages o ON o.id=p.outage_id
     WHERE p.before_checked=0 ORDER BY o.started_at DESC,p.id LIMIT 10`).all() as {

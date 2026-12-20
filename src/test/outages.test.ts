@@ -99,6 +99,39 @@ describe("Rompimentos e validação do reparo", () => {
     db.close();
   });
 
+  it("busca somente as 48 horas anteriores à falha e aceita a leitura no limite da janela", async () => {
+    const db = await database();
+    const startedAt = 1_000_000;
+    const boundary = startedAt - 48 * 60 * 60;
+    syncOutages(db as Db, [link], { "50": down }, { "50": [sample] }, startedAt);
+    vi.mocked(queryZabbix).mockResolvedValue([
+      { clock: String(startedAt + 1), value: "-11" },
+      { clock: String(boundary - 1), value: "-12" },
+      { clock: String(boundary), value: "-19" },
+    ]);
+    await fillBeforeSignals(db as Db);
+    expect(vi.mocked(queryZabbix).mock.calls[0]?.[1]).toMatchObject({ time_from: boundary, time_till: startedAt });
+    expect(readOutages(db as Db).active[0]?.ports[0]?.before).toEqual({ rx: -19, clock: boundary });
+    db.close();
+  });
+
+  it("revalida sinais antigos fora das 48 horas sem alterar o depois do reparo", async () => {
+    const db = await database();
+    const startedAt = 1_000_000;
+    syncOutages(db as Db, [link], { "50": down }, { "50": [sample] }, startedAt);
+    syncOutages(db as Db, [link], { "50": up }, { "50": [{ ...sample, rx: -11, clock: startedAt + 100 }] }, startedAt + 100);
+    const oldClock = startedAt - 48 * 60 * 60 - 1;
+    db.prepare("UPDATE outages SET before_rx=-12,before_clock=?,before_checked=1").run(oldClock);
+    db.prepare("UPDATE outage_ports SET before_rx=-12,before_clock=?,before_checked=1").run(oldClock);
+    vi.mocked(queryZabbix).mockResolvedValue([{ clock: String(oldClock), value: "-12" }]);
+    await fillBeforeSignals(db as Db);
+    const repaired = readOutages(db as Db).recovered[0];
+    expect(repaired?.before).toBeNull();
+    expect(repaired?.ports[0]?.before).toBeNull();
+    expect(repaired?.ports[0]?.after).toEqual({ rx: -11, clock: startedAt + 100 });
+    db.close();
+  });
+
   it("porta com limite 0 (não informado) ainda encontra o sinal anterior e não mostra limite", async () => {
     const db = await database();
     syncOutages(db as Db, [link], { "50": down }, { "50": [{ ...sample, threshold: 0 }] }, 1000);
