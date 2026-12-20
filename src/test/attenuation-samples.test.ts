@@ -146,4 +146,43 @@ describe("Histórico óptico do trecho", () => {
       { rx: -40, threshold: 0, clock: 2000, rxItemId: "702", historyType: 0, host: "Padtec - Servidor", port: "POP: UAUA - SPVL-HB#5415 - Pin (SFP 2)", hasReading: false },
     ]);
   });
+  it("ECI usa o Rx da mesma porta OSC e o OLP Datacom a potência de entrada de cada rota", async () => {
+    vi.stubEnv("ZABBIX_URL", "https://zabbix.test");
+    vi.stubEnv("ZABBIX_USER", "test-user");
+    vi.stubEnv("ZABBIX_PASSWORD", "test-password");
+    const item = (itemid: string, hostid: string, host: string, name: string, key_: string, lastvalue: string) =>
+      ({ itemid, hostid, name, key_, lastvalue, lastclock: "2000", value_type: "0", hosts: [{ host }] });
+    const fetchMock = vi.fn(async (_url: unknown, init: RequestInit) => {
+      const { method, params } = JSON.parse(String(init.body));
+      let result: unknown = [];
+      if (method === "user.login") result = "test-token";
+      if (method === "item.get" && params.itemids) result = [
+        { ...item("169620", "1", "eci-irece", "OSC: Interface osc100-u1/0 - Operation status", "ifOperStatus.[356]", "1"), value_type: "3" },
+        { ...item("94500", "2", "sw-capimgrosso", "Interface MAIRI1: Operational status", "net.if.status[ifOperStatus.5]", "1"), value_type: "3" },
+        item("161759", "3", "dci-datacom-brdigital", "OLP: Input power line 1", "dmos.olp1.inputPowerLine1.[521273345]", "-8.03"),
+        item("161757", "3", "dci-datacom-brdigital", "OLP: Power threshold line 1", "dmos.olp1.powerThresholdLine1.[521273345]", "-40"),
+        item("161760", "3", "dci-datacom-brdigital", "OLP: Input power line 2", "dmos.olp1.inputPowerLine2.[521273345]", "-7.05"),
+        item("161758", "3", "dci-datacom-brdigital", "OLP: Power threshold line 2", "dmos.olp1.powerThresholdLine2.[521273345]", "-40"),
+      ];
+      if (method === "item.get" && params.hostids) {
+        expect(params.hostids).toEqual(["1"]);
+        result = [
+          item("169621", "1", "eci-irece", "OSC: Interface osc100-u1/0 - Rx Power", "apolloTrRxPower.[356]", "-20"),
+          item("169999", "1", "eci-irece", "OSC: Interface osc100-u0/0 - Rx Power", "apolloTrRxPower.[16]", "-18.6"),
+        ];
+      }
+      return new Response(JSON.stringify({ result }));
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    const base = { from_pop: 1, to_pop: 2, distance_km: 0 };
+    const { getDwdmRx } = await import("@/server/zabbix.server");
+    const result = await getDwdmRx([
+      { ...base, id: 1, zabbix_host: "eci-irece", zabbix_item: "169620", monitor_kind: "interface" },
+      { ...base, id: 2, zabbix_host: "sw-capimgrosso", zabbix_item: "94500", monitor_kind: "interface" },
+      { ...base, id: 3, zabbix_host: "dci-datacom-brdigital", zabbix_item: "161759,161757,161760,161758", monitor_kind: "olp_power" },
+    ]);
+    expect(result["1"]).toEqual([{ rx: -20, threshold: 0, clock: 2000, rxItemId: "169621", historyType: 0, host: "eci-irece", port: "OSC: Interface osc100-u1/0 - Rx Power" }]);
+    expect(result["2"]).toBeUndefined();
+    expect(result["3"]?.map((s) => [s.rxItemId, s.rx, s.threshold])).toEqual([["161759", -8.03, -40], ["161760", -7.05, -40]]);
+  });
 });

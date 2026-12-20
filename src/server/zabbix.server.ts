@@ -319,6 +319,52 @@ export async function getAttenuation(links: Link[]) {
   return { byLink, low, samples };
 }
 
+/** ECI and Datacom repair readings only: Rx of the same ECI OSC/ODU port, and the input power of each saved OLP route. Never used for link status. */
+export async function getDwdmRx(links: Link[]) {
+  const { eciRxKey } = await import("@/lib/optical-status");
+  type Sample = import("@/lib/outages").RepairOpticalSample;
+  type Item = { itemid: string; hostid: string; name: string; key_: string; lastvalue: string; lastclock: string; value_type: string; hosts?: { host: string }[] };
+  const samples: Record<string, Sample[]> = {};
+  const c = cfg();
+  const olp = (l: Link) => (l.monitor_kind === "olp_power" ? olpItemIds(l.zabbix_item) ?? [] : []);
+  const port = (l: Link) => ((l.monitor_kind ?? "interface") === "interface" && /^\d+$/.test(l.zabbix_item.trim()) ? [l.zabbix_item.trim()] : []);
+  const ids = [...new Set(links.flatMap((l) => [...olp(l), ...port(l)]))];
+  if (!c || !ids.length) return samples;
+  const output = ["itemid", "hostid", "name", "key_", "lastvalue", "lastclock", "value_type"];
+  const saved = (await call(c, "item.get", { output, itemids: ids, selectHosts: ["host"] })) as Item[];
+  const byId = new Map(saved.map((i) => [i.itemid, i]));
+  const eciHosts = [...new Set(saved.filter((i) => eciRxKey(i.key_)).map((i) => i.hostid))];
+  const rx = eciHosts.length
+    ? ((await call(c, "item.get", { output, hostids: eciHosts, search: { key_: "apolloTrRxPower" }, filter: { status: 0 } })) as Item[])
+    : [];
+  const sample = (i: Item, host: string, threshold: number): Sample | undefined => {
+    const value = Number(i.lastvalue), clock = Number(i.lastclock), historyType = Number(i.value_type);
+    if (!Number.isFinite(value) || !Number.isFinite(clock) || clock <= 0 || !Number.isFinite(historyType)) return undefined;
+    return { rx: value, threshold, clock, rxItemId: i.itemid, historyType, host, port: i.name };
+  };
+  for (const l of links) {
+    const found: Sample[] = [];
+    const pairs = olp(l);
+    for (let n = 0; n < pairs.length; n += 2) {
+      const input = byId.get(pairs[n] ?? ""), limit = Number(byId.get(pairs[n + 1] ?? "")?.lastvalue);
+      const host = input?.hosts?.[0]?.host;
+      if (!input || !host || host !== l.zabbix_host || !/inputPowerLine[12]/.test(input.key_)) continue;
+      const s = sample(input, host, Number.isFinite(limit) ? limit : 0);
+      if (s) found.push(s);
+    }
+    for (const id of port(l)) {
+      const status = byId.get(id), key = status ? eciRxKey(status.key_) : "";
+      const host = status?.hosts?.[0]?.host;
+      if (!status || !key || !host) continue;
+      const match = rx.filter((r) => r.hostid === status.hostid && r.key_ === key);
+      const s = match.length === 1 && match[0] ? sample(match[0], host, 0) : undefined;
+      if (s) found.push(s);
+    }
+    if (found.length) samples[String(l.id)] = found;
+  }
+  return samples;
+}
+
 /** Padtec repair readings only: Pin of the same card/Line (Loss) or card/SFP (SPVL) as each saved alarm. Never used for link status. */
 export async function getPadtecPin(links: Link[]) {
   const { padtecPinKey, padtecSpvlPinKey } = await import("@/lib/optical-status");

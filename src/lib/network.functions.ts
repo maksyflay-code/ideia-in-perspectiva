@@ -221,6 +221,8 @@ export const getOutagesStatus = createServerFn({ method: "GET" }).handler(async 
   if (status.enabled && !status.error) {
     // Padtec received power feeds only the before/after comparison; a failure here never changes any state.
     try { samples = { ...samples, ...(await z.getPadtecPin(links)) }; } catch { /* optional */ }
+    // ECI port Rx and Datacom OLP input power: same rule, comparison only.
+    try { samples = { ...(await z.getDwdmRx(links)), ...samples }; } catch { /* optional */ }
   }
   const { updateOutages } = await import("@/server/outages.server");
   const result = await updateOutages(d, links, byLink, samples);

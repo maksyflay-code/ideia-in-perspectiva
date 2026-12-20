@@ -20,6 +20,12 @@ export function padtecSpvlPinKey(alarmKey: string) {
   return m ? `${m[1]}PinSFP${m[2]}${m[3]}`.toLowerCase() : "";
 }
 
+/** Rx-power key of the same ECI port as its OSC/ODU operational-status item; empty for any other key. */
+export function eciRxKey(statusKey: string) {
+  const m = /^(odu\.)?ifOperStatus(\.\[\d+\])$/.exec(statusKey);
+  return m ? `${m[1] ?? ""}apolloTrRxPower${m[2]}` : "";
+}
+
 export const SANTA_LUZIA_PAF_ALARMS = [
   { item: "176366", key: "cardPart2702_alarmLossLine1.[1302]" },
   { item: "176790", key: "cardPart2702_alarmLossLine1.[1312]" },

@@ -50,7 +50,7 @@ use the editor.
 - Confirmed ECI branches use dedicated admin actions with live OSC validation and transactional undirected deduplication, preserving the ring and existing monitoring so a spur never rewires unrelated segments.
 - Padtec ring segments come from a browser-safe fixed planner of admin-supplied OSC dashboard segments; import is admin-only, all-or-nothing when a site is missing/ambiguous, deduplicates undirected pairs, and creates links unmonitored.
 - Single-switch imports are explicit admin actions in dynamically loaded SQLite services; preserve existing POPs and leave unknown/operator endpoints in notes instead of inventing links, because a port label alone does not identify a map endpoint.
-- Alarm advice: local pure lookup, no external AI.
+- Alarm advice: local lookup, no AI.
 - Padtec without Line Loss may use padtec_spvl (SFP-down/timeout IDs, 1=alarm).
 - Same-pair links offset; 2-id OLP = one route; notes in popups.
 - Switch map: DWDM-site rings; links = worst of port and Rx vs threshold (attenuation.ts). /rota removed.
@@ -58,4 +58,4 @@ use the editor.
 - Map link distances use saved coordinates via map-distance.ts and say straight-line; keep registered cable distances separate to avoid claiming a physical route.
 - Outages persist by link ID in SQLite: only confirmed down opens and up recovers; unknown never closes. Store/show before-after Rx per physical port from its own Zabbix history; LAG has no Rx and unavailable dBm stays blank. Use paired Zabbix event clocks, clearly labelling map detection as fallback; never mix cables, ports or pre-recovery samples.
 - LAG links keep status from the LAG port; admin-confirmed physical member Rx items (links.rx_items, proposed by name in lag-members.ts, re-validated live on the same host) feed optical readings/attenuation. Why: a LAG has no Rx and names alone don't prove membership.
-- Limit 0 = not reported. Padtec repairs read Pin of the same Loss card/Line or SPVL card/SFP (0 and -40 = no reading); status unchanged.
+- Limit 0 = not reported. Padtec repairs read Pin of the same Loss card/Line or SPVL card/SFP (0 and -40 = no reading); ECI: Rx of same port; OLP: saved input; status unchanged.
