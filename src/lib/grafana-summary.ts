@@ -1,3 +1,11 @@
+export const grafanaPeriods = [
+  { minutes: 2880, label: "48 horas" }, { minutes: 1440, label: "24 horas" },
+  { minutes: 720, label: "12 horas" }, { minutes: 360, label: "6 horas" },
+  { minutes: 60, label: "Última hora" }, { minutes: 30, label: "30 minutos" },
+] as const;
+export function grafanaPeriod(value: unknown) {
+  return grafanaPeriods.find((p) => p.minutes === Number(value)) ?? grafanaPeriods[0];
+}
 export type OpticalState = "reading" | "no-light" | "unavailable";
 export type OpticalItem = { itemid: string; name: string; hostid: string; key_: string; units: string; lastvalue: string; lastclock: string; status: string; state: string; value_type: string };
 export type OpticalReading = { state: OpticalState; value: number | null; clock: number | null };
@@ -11,11 +19,11 @@ export function opticalReading(item: OpticalItem | undefined, now: number): Opti
   return { state: value <= -40 ? "no-light" : "reading", value, clock };
 }
 export type SignalComparison = { state: "improved" | "worsened" | "unchanged" | "unavailable"; delta: number | null; baseline: { clock: number; value: number } | null };
-export function compareSignal48h(points: { clock: number; value: number }[], current: OpticalReading, now: number): SignalComparison {
+export function compareSignal48h(points: { clock: number; value: number }[], current: OpticalReading, now: number, minutes = 2880): SignalComparison {
   const empty: SignalComparison = { state: "unavailable", delta: null, baseline: null };
   if (current.state !== "reading" || current.value === null || current.clock === null || current.clock > now || now - current.clock > 300) return empty;
   const currentClock = current.clock;
-  const baseline = points.filter((p) => Number.isFinite(p.value) && Number.isFinite(p.clock) && p.value !== 0 && p.value > -40 && p.clock >= now - 48 * 3600 && p.clock < currentClock).sort((a, b) => a.clock - b.clock)[0];
+  const baseline = points.filter((p) => Number.isFinite(p.value) && Number.isFinite(p.clock) && p.value !== 0 && p.value > -40 && p.clock >= now - grafanaPeriod(minutes).minutes * 60 && p.clock < currentClock).sort((a, b) => a.clock - b.clock)[0];
   if (!baseline) return empty;
   // Compare the same two-decimal precision displayed to the operator.
   const delta = (Math.round(current.value * 100) - Math.round(baseline.value * 100)) / 100;

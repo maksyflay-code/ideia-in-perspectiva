@@ -1,5 +1,5 @@
 import { grafanaCatalog } from "@/lib/grafana-catalog";
-import { compareSignal48h, opticalReading, type OpticalItem, type SummaryResult, type OpticalHistory } from "@/lib/grafana-summary";
+import { compareSignal48h, grafanaPeriod, opticalReading, type OpticalItem, type SummaryResult, type OpticalHistory } from "@/lib/grafana-summary";
 import { queryZabbix } from "./zabbix.server";
 
 async function resolveItems() {
@@ -11,7 +11,7 @@ async function resolveItems() {
     return matches.length === 1 ? matches[0] : undefined;
   };
 }
-export async function readGrafanaSummary(): Promise<SummaryResult> {
+export async function readGrafanaSummary(minutes = 2880): Promise<SummaryResult> {
   const now = Math.floor(Date.now() / 1000);
   try {
     const find = await resolveItems();
@@ -21,12 +21,12 @@ export async function readGrafanaSummary(): Promise<SummaryResult> {
       rows.push(...await Promise.all(grafanaCatalog.slice(offset, offset + 4).map(async (row) => {
         const item = find(row.host, row.item);
         const reading = opticalReading(item, now);
-        let comparison = compareSignal48h([], reading, now);
+        let comparison = compareSignal48h([], reading, now, minutes);
         if (item && reading.state === "reading" && ["0", "3"].includes(item.value_type)) {
           try {
-            const history = await queryZabbix("history.get", { output: ["clock", "value"], history: Number(item.value_type), itemids: [item.itemid], time_from: now - 48 * 3600, time_till: now, sortfield: "clock", sortorder: "ASC", limit: 2000 }) as { clock: string; value: string }[];
+            const history = await queryZabbix("history.get", { output: ["clock", "value"], history: Number(item.value_type), itemids: [item.itemid], time_from: now - grafanaPeriod(minutes).minutes * 60, time_till: now, sortfield: "clock", sortorder: "ASC", limit: 2000 }) as { clock: string; value: string }[];
             const points = history.filter((p) => p.value.trim()).map((p) => ({ clock: Number(p.clock), value: Number(p.value) / (item.units === "mdBm" ? 1000 : 1) }));
-            comparison = compareSignal48h(points, reading, now);
+            comparison = compareSignal48h(points, reading, now, minutes);
           } catch { /* Keep the current reading even when this port has no history. */ }
         }
         return { ...row, ...reading, itemid: item?.itemid ?? null, comparison };
@@ -37,8 +37,8 @@ export async function readGrafanaSummary(): Promise<SummaryResult> {
     return { updatedAt: now, error: "Não foi possível consultar o Zabbix. Confira a conexão da VM.", rows: [] };
   }
 }
-export async function readGrafanaHistory(id: string): Promise<OpticalHistory> {
-  const to = Math.floor(Date.now() / 1000), from = to - 48 * 3600;
+export async function readGrafanaHistory(id: string, minutes = 2880): Promise<OpticalHistory> {
+  const to = Math.floor(Date.now() / 1000), from = to - grafanaPeriod(minutes).minutes * 60;
   const empty = { points: [], from, to, partial: false };
   const row = grafanaCatalog.find((r) => r.id === id);
   if (!row) return { ...empty, error: "Leitura não cadastrada neste resumo." };

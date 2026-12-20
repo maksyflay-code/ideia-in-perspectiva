@@ -53,3 +53,19 @@ describe("Consulta do resumo", () => {
     expect(data.to-data.from).toBe(48*3600); expect(queryZabbix).toHaveBeenCalledWith("history.get", expect.objectContaining({ itemids: ["1"], time_from: data.from, limit: 2000 }));
   });
 });
+
+describe("Períodos selecionáveis do resumo", () => {
+  it.each([2880, 1440, 720, 360, 60, 30])("limita comparação e consultas ao período de %i minutos", async (minutes) => {
+    const now = Math.floor(Date.now()/1000);
+    expect(compareSignal48h([{ clock: now - minutes * 60 - 1, value: -10 }, { clock: now - minutes * 60, value: -20 }], { state: "reading", value: -17, clock: now }, now, minutes)).toMatchObject({ state: "improved", delta: 3, baseline: { value: -20 } });
+    const { queryZabbix } = await import("@/server/zabbix.server");
+    const row = grafanaCatalog[0]!;
+    vi.mocked(queryZabbix).mockImplementation(async (method) => method === "host.get" ? [{ hostid: "1", host: row.host }] : method === "item.get" ? [{ ...item, name: row.item, lastclock: String(now) }] : []);
+    const { readGrafanaSummary, readGrafanaHistory } = await import("@/server/grafana-summary.server");
+    const summary = await readGrafanaSummary(minutes);
+    expect(queryZabbix).toHaveBeenCalledWith("history.get", expect.objectContaining({ time_from: summary.updatedAt - minutes * 60, sortorder: "ASC" }));
+    const history = await readGrafanaHistory(row.id, minutes);
+    expect(history.to - history.from).toBe(minutes * 60);
+    expect(queryZabbix).toHaveBeenCalledWith("history.get", expect.objectContaining({ time_from: history.from, time_till: history.to, sortorder: "DESC" }));
+  });
+});

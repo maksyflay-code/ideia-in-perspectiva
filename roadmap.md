@@ -1,4 +1,5 @@
 # Tarefas
+- [x] Adicionar seletor global de período ao Resumo Grafana; seis janelas testadas nas consultas e no navegador, preservando o período ao recarregar. Leituras reais dependem da VM.
 - [x] Comparar potência de entrada nas últimas 48 horas no Resumo Grafana, mostrando melhora/piora/igual por porta; regras testadas, dados reais dependem da VM.
 - [x] Limitar o mapa SW aos cinco últimos reparos e criar aba separada para os reparos dos switches; limite testado e navegação conferida no computador/celular.
 - [x] Criar Resumo Grafana com 91 definições ópticas dos painéis exportados, leitura atual e histórico por porta; acesso e filtros conferidos no navegador.
