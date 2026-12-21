@@ -10,7 +10,7 @@ export type PopStatus = {
   problems: { name: string; severity: number }[];
   pingDown?: boolean;
 };
-export type ZabbixStatus = { enabled: boolean; error?: string; byName: Record<string, PopStatus>; byLink?: Record<string, LinkStatus> };
+export type ZabbixStatus = { enabled: boolean; error?: string; byName: Record<string, PopStatus>; byLink?: Record<string, LinkStatus>; /** Responsible party that depends on which alarms are active, by link id. */ repairByLink?: Record<string, string> };
 
 let token: string | null = null;
 let cache: { at: number; key: string; value: ZabbixStatus } | null = null;

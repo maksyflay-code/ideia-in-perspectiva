@@ -174,7 +174,21 @@ export const getZabbixStatus = createServerFn({ method: "GET" }).handler(async (
   const links = d.prepare("SELECT * FROM links ORDER BY id").all() as Link[];
   const status = await z.getStatus(names, links);
   const { parksStatus } = await import("./parks-status");
-  return { ...status, byName: parksStatus(status.byName, names) };
+  const repairByLink: Record<string, string> = {};
+  if (status.enabled && !status.error) {
+    // Display-only: names who repairs Santa Luzia × Paulo Afonso; a failure here never changes any state.
+    try {
+      const r = await import("./santaluzia-repair");
+      const pops = d.prepare("SELECT id, name FROM pops").all() as { id: number; name: string }[];
+      const targets = links.filter((l) => r.isSantaLuziaPafLink(l, pops));
+      if (targets.length) {
+        const items = (await z.queryZabbix("item.get", { output: ["itemid", "key_", "lastvalue", "lastclock", "status", "state"], itemids: r.SANTA_LUZIA_REPAIR_ITEMS, selectHosts: ["host"] })) as import("./link-status").InterfaceItem[];
+        const repair = r.santaLuziaPafRepair(items);
+        if (repair) for (const l of targets) repairByLink[String(l.id)] = repair;
+      }
+    } catch { /* optional */ }
+  }
+  return { ...status, byName: parksStatus(status.byName, names), repairByLink };
 });
 
 /** Optical Rx of switch-to-switch ports; attenuation colors and the low-signal list on the switch map. */

@@ -3,7 +3,7 @@ import { searchPops } from "@/lib/pop-search";
 import { coordinateDistanceKm, mapDistanceDescription } from "@/lib/map-distance";
 import * as maplibregl from "maplibre-gl";
 import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url";
-import type { Network } from "@/lib/network.types";
+import type { Link, Network } from "@/lib/network.types";
 import type { ZabbixStatus } from "@/server/zabbix.server";
 import { linkVisualState } from "@/lib/link-status";
 import { displayPositions, equipmentType, isDwdmLink, mapLabel } from "@/lib/map-layout";
@@ -33,6 +33,10 @@ function lineFeatures(path: number[], positions: Map<number, [number, number]>) 
   };
 }
 
+/** Saved note plus the responsible party decided by the alarms active right now. */
+function repairNote(l: Link, z?: ZabbixStatus) {
+  return [l.notes?.trim(), z?.repairByLink?.[String(l.id)]].filter(Boolean).join(" · ");
+}
 function buildData(net: Network, channelId: number | null, z?: ZabbixStatus, m?: maplibregl.Map, dwdmSites: number[] = []) {
   const positions = displayPositions(net.pops, m, net.pops.every((p) => equipmentType(p.name) === "sw"));
   const byId = new Map(net.pops.map((p) => [p.id, p]));
@@ -292,7 +296,7 @@ export default function NetworkMap({
         const labels = { up: link.monitor_kind === "padtec_loss" ? "Line sem alarme de perda de sinal" : link.monitor_kind === "padtec_spvl" ? "Canal de supervisão ativo" : "Porta ativa", down: "Ligação caída", unknown: "Estado indisponível", unmonitored: "Ligação cadastrada · sem monitoramento", suspect: "Alarme nas duas pontas · falha do trecho não confirmada", degraded: link.monitor_kind === "olp_power" ? "Uma rota da proteção caída · tráfego pela outra" : "Sinal óptico atenuado" };
         const message = current.zabbix?.byLink?.[String(id)]?.message;
         new maplibregl.Popup({ offset: 12 }).setLngLat(e.lngLat)
-          .setHTML(`<strong>${escapeHtml(from)} ↔ ${escapeHtml(to)}</strong><br/>${mapDistanceDescription(fromPop, toPop)}${link.distance_km > 0 ? `<br/>Distância cadastrada: ${link.distance_km.toLocaleString("pt-BR")} km` : ""}<br/>${labels[state]}${message && message !== labels[state] ? `<br/>${escapeHtml(message)}` : ""}${link.notes?.trim() ? `<br/><strong>${escapeHtml(link.notes.trim())}</strong>` : ""}`).addTo(m);
+          .setHTML(`<strong>${escapeHtml(from)} ↔ ${escapeHtml(to)}</strong><br/>${mapDistanceDescription(fromPop, toPop)}${link.distance_km > 0 ? `<br/>Distância cadastrada: ${link.distance_km.toLocaleString("pt-BR")} km` : ""}<br/>${labels[state]}${message && message !== labels[state] ? `<br/>${escapeHtml(message)}` : ""}${repairNote(link, current.zabbix) ? `<br/><strong>${escapeHtml(repairNote(link, current.zabbix))}</strong>` : ""}`).addTo(m);
       };
       m.on("click", "links", showLink);
       m.on("mouseenter", "links", () => (m.getCanvas().style.cursor = "pointer"));
@@ -308,8 +312,8 @@ export default function NetworkMap({
           const status = current.zabbix?.enabled ? current.zabbix.byName[p.name] : undefined;
           const state = current.zabbix?.enabled ? (status?.state ?? "unknown") : "none";
           const extra = (label[state] ? `<br/><em>${label[state]}</em>` : "") + (status?.problems.slice(0, 5) ?? []).map((x) => `<br/>• ${escapeHtml(x.name)}`).join("");
-          const repairs = current.network.links.filter((l) => (l.from_pop === p.id || l.to_pop === p.id) && l.notes?.trim())
-            .map((l) => { const st = linkVisualState(l, current.zabbix, { from: current.network.pops.find((x) => x.id === l.from_pop), to: current.network.pops.find((x) => x.id === l.to_pop) }); return `<br/>${st === "down" ? "⚠ " : ""}${escapeHtml(l.notes!.trim())}${st === "down" ? " · rota caída" : ""}`; }).join("");
+          const repairs = current.network.links.filter((l) => (l.from_pop === p.id || l.to_pop === p.id) && repairNote(l, current.zabbix))
+            .map((l) => { const st = linkVisualState(l, current.zabbix, { from: current.network.pops.find((x) => x.id === l.from_pop), to: current.network.pops.find((x) => x.id === l.to_pop) }); return `<br/>${st === "down" ? "⚠ " : ""}${escapeHtml(repairNote(l, current.zabbix))}${st === "down" ? " · rota caída" : ""}`; }).join("");
           return `<section class="map-equipment"><strong>${escapeHtml(p.name)}</strong><br/><span class="map-equipment-city">${escapeHtml(p.city)}</span>${current.dwdmSites.includes(p.id) ? "<br/><em>Rota DWDM passa por este switch</em>" : ""}${extra}${repairs}</section>`;
         }).join("");
         const coords = (f.geometry as { coordinates: number[] }).coordinates as [number, number];
