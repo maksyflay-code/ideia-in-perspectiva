@@ -5,7 +5,7 @@ import { meQuery, networkQuery } from "@/lib/network.queries";
 import { PENDING_NOTE, deleteItem, importChapadaCoite, importMissingLinks, importOlindinaMontegordo, importFortalezaGlobenetBrdigital, importZabbixHosts, proposeLagRxPorts, applyLagRxPorts, login, logout, saveChannel, saveLink, savePop } from "@/lib/network.functions";
 import { useServerFn } from "@tanstack/react-start";
 import { missingHops, type Channel, type Link as FiberLink, type Network, type Pop } from "@/lib/network.types";
-import LinkMonitorFields from "@/components/LinkMonitorFields";
+import LinkMonitorFields, { parseMonitorKind } from "@/components/LinkMonitorFields";
 import DwdmImport from "@/components/DwdmImport";
 import Brand from "@/components/Brand";
 import AlarmTriage from "@/components/AlarmTriage";
@@ -419,8 +419,9 @@ function LinksTab({ net, onChange }: { net: Network; onChange: () => void }) {
           distance_km: Number(String(f.get("km")).replace(",", ".")),
           zabbix_host: String(f.get("zh") ?? ""),
           zabbix_item: String(f.get("zi") ?? ""),
-          monitor_kind: f.get("monitor_kind") === "padtec_loss" ? "padtec_loss" : f.get("monitor_kind") === "padtec_spvl" ? "padtec_spvl" : String(f.get("zi") ?? "").includes(",") ? "interface_group" : "interface",
+          monitor_kind: parseMonitorKind(f.get("monitor_kind")),
           optical_down_value: f.get("optical_down_value") === "1" ? "1" : f.get("optical_down_value") === "0" ? "0" : "",
+          notes: String(f.get("notes") ?? ""),
         },
       }),
     );
@@ -439,6 +440,7 @@ function LinksTab({ net, onChange }: { net: Network; onChange: () => void }) {
           <label className="block text-xs text-muted-foreground">Destino</label>
           <PopSelect name="to" net={net} value={edit?.to_pop} />
           <input name="km" placeholder="Distância (km)" defaultValue={edit?.distance_km} className={input} required />
+          <input name="notes" placeholder="Observações / Reparo (ex.: Reparo LEAR)" defaultValue={edit?.notes ?? ""} className={input} />
           <LinkMonitorFields link={edit} />
           {s.err && <p className="text-sm text-destructive">{s.err}</p>}
           <div className="flex gap-2">
@@ -454,7 +456,10 @@ function LinksTab({ net, onChange }: { net: Network; onChange: () => void }) {
           <tbody>
             {net.links.map((l) => (
               <tr key={l.id}>
-                <td className={`${td} font-mono`}>{name(l.from_pop)} ↔ {name(l.to_pop)}</td>
+                <td className={`${td} font-mono`}>
+                  {name(l.from_pop)} ↔ {name(l.to_pop)}
+                  {l.notes?.trim() && <div className="font-sans text-xs text-muted-foreground">{l.notes.trim()}</div>}
+                </td>
                 <td className={td}>{l.distance_km}</td>
                 <td className={`${td} text-xs text-muted-foreground`}>{l.zabbix_host || "—"}{l.monitor_kind === "padtec_loss" && <div>Loss · ID {l.zabbix_item}</div>}{l.monitor_kind === "padtec_spvl" && <div>Supervisão (SPVL) · ID {l.zabbix_item}</div>}</td>
                 <td className={`${td} space-x-3 text-right`}>

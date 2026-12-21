@@ -7,9 +7,14 @@ import { Button } from "@/components/ui/button";
 import { RefreshCw } from "lucide-react";
 
 const input = "w-full rounded-md border bg-background px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-ring";
+type MonitorKind = NonNullable<Link["monitor_kind"]>;
+const MONITOR_KINDS = new Set<MonitorKind>(["interface", "interface_group", "olp_power", "padtec_loss", "padtec_spvl"]);
+export function parseMonitorKind(value: unknown): MonitorKind {
+  return typeof value === "string" && MONITOR_KINDS.has(value as MonitorKind) ? (value as MonitorKind) : "interface";
+}
 
 export default function LinkMonitorFields({ link }: { link: Link | null }) {
-  const [kind, setKind] = useState(link?.monitor_kind ?? "interface");
+  const [kind, setKind] = useState<MonitorKind>(parseMonitorKind(link?.monitor_kind));
   const [items, setItems] = useState<Awaited<ReturnType<typeof getPadtecOpticalItems>>>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -28,11 +33,13 @@ export default function LinkMonitorFields({ link }: { link: Link | null }) {
   return <div className="space-y-3">
     <label htmlFor="link-monitor" className="block text-xs text-muted-foreground">Monitoramento</label>
     <select id="link-monitor" name="monitor_kind" className={input} value={kind} onChange={(e) => {
-      const next = e.target.value === "padtec_loss" || e.target.value === "padtec_spvl" ? e.target.value : "interface";
+      const next = parseMonitorKind(e.target.value);
       setKind(next);
       setItemId(""); setDownValue(""); setConfirmed(false);
     }}>
       <option value="interface">Porta de switch / ECI · ifOperStatus</option>
+      <option value="interface_group">Grupo de portas · ifOperStatus (IDs separados por vírgula)</option>
+      <option value="olp_power">Proteção óptica (OLP) · potência de entrada</option>
       <option value="padtec_loss">Padtec · perda de sinal óptico da Line</option>
       <option value="padtec_spvl">Padtec · canal de supervisão (SPVL)</option>
     </select>
@@ -43,6 +50,14 @@ export default function LinkMonitorFields({ link }: { link: Link | null }) {
       <label className="block text-xs text-muted-foreground" htmlFor="link-item">Item ID · estado operacional (ifOperStatus)</label>
       <input id="link-item" name="zi" inputMode="numeric" pattern="[0-9]*" className={input} value={itemId}
         onChange={(e) => setItemId(e.target.value)} placeholder="ID do item da porta deste enlace" />
+    </> : kind === "interface_group" ? <>
+      <label className="block text-xs text-muted-foreground" htmlFor="link-group-item">IDs das portas · separados por vírgula (ifOperStatus)</label>
+      <input id="link-group-item" name="zi" pattern="[0-9,\s]*" className={input} value={itemId}
+        onChange={(e) => setItemId(e.target.value)} placeholder="Ex: 94500,94501,94502" />
+    </> : kind === "olp_power" ? <>
+      <label className="block text-xs text-muted-foreground" htmlFor="link-olp-item">IDs da proteção óptica (OLP) · separados por vírgula</label>
+      <input id="link-olp-item" name="zi" pattern="[0-9,\s]*" className={input} value={itemId}
+        onChange={(e) => setItemId(e.target.value)} placeholder="Ex: 161759,161757" />
     </> : kind === "padtec_spvl" ? <>
       <label className="block text-xs text-muted-foreground" htmlFor="link-spvl-item">IDs do alarme "SFP down alarm" · um por ponta, separados por vírgula</label>
       <input id="link-spvl-item" name="zi" className={input} value={itemId}

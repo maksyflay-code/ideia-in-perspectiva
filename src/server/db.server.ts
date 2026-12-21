@@ -104,9 +104,20 @@ async function open(): Promise<Db> {
   if (!outageSchema.has("events_checked")) db.exec("ALTER TABLE outages ADD COLUMN events_checked INTEGER NOT NULL DEFAULT 0");
   // Ports whose limit was never reported (0) were skipped by the old history search; look again once per start.
   db.exec("UPDATE outage_ports SET before_checked=0 WHERE threshold=0 AND before_rx IS NULL");
+  applyDefaultLinkNotes(db);
   const count = (db.prepare("SELECT COUNT(*) AS n FROM pops").get() as { n: number }).n;
   if (count === 0 && process.env["SEED_DEMO"] !== "0") seed(db);
   return db;
+}
+
+/** Applies confirmed repair responsibility notes only when a link still has blank notes. */
+export function applyDefaultLinkNotes(db: Db) {
+  db.exec(`
+    UPDATE links SET notes = 'Reparo LEAR'
+    WHERE TRIM(notes) = ''
+      AND ((from_pop IN (SELECT id FROM pops WHERE name = 'padtec-euclides') AND to_pop IN (SELECT id FROM pops WHERE name = 'padtec-bendego'))
+        OR (from_pop IN (SELECT id FROM pops WHERE name = 'padtec-bendego') AND to_pop IN (SELECT id FROM pops WHERE name = 'padtec-euclides')))
+  `);
 }
 
 // Demo data (fictional) so the map is not empty on first run. Disable with SEED_DEMO=0.

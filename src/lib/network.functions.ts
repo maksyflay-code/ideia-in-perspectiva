@@ -89,6 +89,7 @@ const linkSchema = z
     zabbix_item: z.string().max(200).default(""),
     monitor_kind: z.enum(["interface", "padtec_loss", "olp_power", "interface_group", "padtec_spvl"]).default("interface"),
     optical_down_value: z.enum(["", "0", "1"]).default(""),
+    notes: z.string().trim().max(500).default(""),
   })
   .refine((v) => v.from_pop !== v.to_pop, { message: "Origem e destino devem ser diferentes" });
 
@@ -122,12 +123,12 @@ export const saveLink = createServerFn({ method: "POST" })
     }
     if (data.id)
       d.prepare(
-        "UPDATE links SET from_pop=?, to_pop=?, distance_km=?, zabbix_host=?, zabbix_item=?, monitor_kind=?, optical_down_value=? WHERE id=?",
-      ).run(data.from_pop, data.to_pop, data.distance_km, data.zabbix_host, data.zabbix_item, data.monitor_kind, data.monitor_kind === "padtec_loss" ? data.optical_down_value : "", data.id);
+        "UPDATE links SET from_pop=?, to_pop=?, distance_km=?, zabbix_host=?, zabbix_item=?, monitor_kind=?, optical_down_value=?, notes=? WHERE id=?",
+      ).run(data.from_pop, data.to_pop, data.distance_km, data.zabbix_host, data.zabbix_item, data.monitor_kind, data.monitor_kind === "padtec_loss" ? data.optical_down_value : "", data.notes, data.id);
     else
       d.prepare(
-        "INSERT INTO links (from_pop, to_pop, distance_km, zabbix_host, zabbix_item, monitor_kind, optical_down_value) VALUES (?,?,?,?,?,?,?)",
-      ).run(data.from_pop, data.to_pop, data.distance_km, data.zabbix_host, data.zabbix_item, data.monitor_kind, data.monitor_kind === "padtec_loss" ? data.optical_down_value : "");
+        "INSERT INTO links (from_pop, to_pop, distance_km, zabbix_host, zabbix_item, monitor_kind, optical_down_value, notes) VALUES (?,?,?,?,?,?,?,?)",
+      ).run(data.from_pop, data.to_pop, data.distance_km, data.zabbix_host, data.zabbix_item, data.monitor_kind, data.monitor_kind === "padtec_loss" ? data.optical_down_value : "", data.notes);
     return { ok: true };
   });
 
