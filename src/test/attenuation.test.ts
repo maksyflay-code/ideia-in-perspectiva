@@ -2,8 +2,10 @@ import { describe, expect, it } from "vitest";
 import { sortLowPorts, attenuationStatus, combineStatus, interfacePrefix } from "@/lib/attenuation";
 const now = 1_000_000_000_000, clock = String(now / 1000);
 describe("atenuação nos switches ", () => {
-  it("vermelho quando Rx está no limite ou abaixo", () => {
-    expect(attenuationStatus({ rx: "-40", threshold: "-18.99", clock }, now)?.state).toBe("down");
+  it("sinal abaixo do limite nunca fica vermelho com a porta up", () => {
+    const st = attenuationStatus({ rx: "-40", threshold: "-18.99", clock }, now);
+    expect(st?.state).toBe("degraded");
+    expect(combineStatus({ state: "up", message: "Porta ativa" }, st)?.state).toBe("degraded");
   });
   it("amarelo quando Rx está a até 3 dB do limite", () => {
     expect(attenuationStatus({ rx: "-17", threshold: "-18.99", clock }, now)?.state).toBe("degraded");

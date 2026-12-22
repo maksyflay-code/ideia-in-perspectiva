@@ -11,14 +11,14 @@ export function interfacePrefix(name: string) {
 
 export type OpticalReading = { rx?: string | undefined; threshold?: string | undefined; clock?: string | undefined };
 
-/** Rx at or below the module's own low threshold = red; within the margin above it = attenuated (yellow). */
+/** Rx never turns a link red: at/below the threshold or within the margin above it = attenuated (blue). Red is only a down port. */
 export function attenuationStatus(r: OpticalReading | undefined, now = Date.now(), margin = ATTENUATION_MARGIN_DB): LinkStatus | undefined {
   if (!r?.rx || !r.threshold) return undefined;
   const rx = Number(r.rx), th = Number(r.threshold);
   if (!Number.isFinite(rx) || !Number.isFinite(th) || th === 0) return undefined;
   if (Number(r.clock ?? 0) <= 0 || now / 1000 - Number(r.clock) > 600) return { state: "unknown", message: "Potência óptica sem leitura recente" };
   const txt = `Rx ${rx.toFixed(1)} dBm · limite ${th.toFixed(1)} dBm`;
-  if (rx <= th) return { state: "down", message: `Sinal abaixo do limite · ${txt}` };
+  if (rx <= th) return { state: "degraded", message: `Sinal abaixo do limite · ${txt}` };
   if (rx - th <= margin) return { state: "degraded", message: `Sinal óptico atenuado · ${txt}` };
   return { state: "up", message: `Sinal óptico normal · ${txt}` };
 }

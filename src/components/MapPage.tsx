@@ -84,8 +84,8 @@ export default function MapPage({ kind }: { kind: MapKind }) {
           <OutagesPanel data={outages} network={net} {...(kind === "sw" ? { recoveredLimit: 5 } : {})} onFocus={(lng, lat) => setFocus({ lng, lat, key: Date.now() })} />
           {kind === "sw" && <div aria-label="Rota DWDM" className="mb-3 flex flex-wrap gap-3 border-b pb-3 text-xs text-muted-foreground">
             <span className="flex items-center gap-2"><span className="inline-block h-3 w-3 rounded-full border-[3px] border-dwdm-route bg-online" /> Switch por onde passa o DWDM ({dwdmSites.length})</span>
-            <span className="flex items-center gap-1"><span className="h-1 w-5 bg-attenuated" /> Luz perto do limite (até {ATTENUATION_MARGIN_DB} dB)</span>
-            <span className="flex items-center gap-1"><span className="h-1 w-5 bg-destructive" /> Caída ou luz abaixo do limite</span>
+            <span className="flex items-center gap-1"><span className="h-1 w-5 bg-attenuated" /> Sinal atenuado (abaixo ou até {ATTENUATION_MARGIN_DB} dB do limite)</span>
+            <span className="flex items-center gap-1"><span className="h-1 w-5 bg-destructive" /> Porta caída (falta de sinal)</span>
           </div>}
           {kind === "sw" && att && (
             <section aria-label="Portas com sinal alto" className="mb-3 border-b pb-3">

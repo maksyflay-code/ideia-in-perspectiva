@@ -61,7 +61,7 @@ describe("Histórico óptico do trecho", () => {
     expect(result.samples["50"]?.map((item) => item.port)).toEqual(["Interface MAIRI1", "Interface MAIRI2", "Interface MAIRI3"]);
     expect(result.samples["50"]?.map((item) => item.rx)).toEqual([-12, -17, -22]);
     expect(result.low.map((item) => item.port)).toEqual(["Interface MAIRI2", "Interface MAIRI3"]);
-    expect(result.byLink["50"]?.state).toBe("down");
+    expect(result.byLink["50"]?.state).toBe("degraded");
   });
 
   it("LAG-MAIRI usa só as portas físicas confirmadas para ler o sinal", async () => {
