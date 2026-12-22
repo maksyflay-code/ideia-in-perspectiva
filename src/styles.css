@@ -33,6 +33,7 @@
   --color-ring: var(--ring);
   --color-signal: var(--signal);
   --color-standby: var(--standby);
+  --color-attenuated: var(--attenuated);
   --color-online: var(--online);
   --color-dwdm-online: var(--dwdm-online);
   --color-dwdm-down: var(--dwdm-down);
@@ -68,6 +69,7 @@
   --ring: oklch(0.73 0.12 240);
   --signal: oklch(0.78 0.14 210);
   --standby: oklch(0.8 0.15 75);
+  --attenuated: oklch(0.68 0.19 255);
   --online: oklch(0.75 0.17 150);
   --dwdm: oklch(0.8 0.2 145);
   --dwdm-flash: oklch(0.96 0.07 145);

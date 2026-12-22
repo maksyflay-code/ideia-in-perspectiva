@@ -4,7 +4,7 @@ import { PanelLeftClose, PanelLeftOpen } from "lucide-react";
 import { logout } from "@/lib/network.functions";
 import { lazy, Suspense, useMemo, useState } from "react";
 import { attenuationQuery, networkQuery, outagesQuery, zabbixQuery } from "@/lib/network.queries";
-import { combineStatus, sortLowPorts } from "@/lib/attenuation";
+import { ATTENUATION_MARGIN_DB, combineStatus, sortLowPorts } from "@/lib/attenuation";
 import { pathDistance } from "@/lib/network.types";
 import { dwdmSiteSwitches, filterNetwork, type MapKind } from "@/lib/map-layout";
 import { padtecAttenuation } from "@/lib/padtec-attenuation";
@@ -84,7 +84,7 @@ export default function MapPage({ kind }: { kind: MapKind }) {
           <OutagesPanel data={outages} network={net} {...(kind === "sw" ? { recoveredLimit: 5 } : {})} onFocus={(lng, lat) => setFocus({ lng, lat, key: Date.now() })} />
           {kind === "sw" && <div aria-label="Rota DWDM" className="mb-3 flex flex-wrap gap-3 border-b pb-3 text-xs text-muted-foreground">
             <span className="flex items-center gap-2"><span className="inline-block h-3 w-3 rounded-full border-[3px] border-dwdm-route bg-online" /> Switch por onde passa o DWDM ({dwdmSites.length})</span>
-            <span className="flex items-center gap-1"><span className="h-1 w-5 bg-standby" /> Luz perto do limite (até 3 dB)</span>
+            <span className="flex items-center gap-1"><span className="h-1 w-5 bg-attenuated" /> Luz perto do limite (até {ATTENUATION_MARGIN_DB} dB)</span>
             <span className="flex items-center gap-1"><span className="h-1 w-5 bg-destructive" /> Caída ou luz abaixo do limite</span>
           </div>}
           {kind === "sw" && att && (
@@ -100,7 +100,7 @@ export default function MapPage({ kind }: { kind: MapKind }) {
                   <button key={`${x.linkId}:${x.host}:${x.port}`} onClick={() => a && b && setFocus({ lng: (a.lng + b.lng) / 2, lat: (a.lat + b.lat) / 2, key: Date.now() })}
                     className="mb-1 w-full rounded-md border px-2 py-1.5 text-left text-xs hover:bg-muted">
                     <span className="flex items-center gap-2">
-                      <span className={`inline-block h-2 w-2 shrink-0 rounded-full ${x.state === "down" ? "bg-destructive" : "bg-standby"}`} />
+                      <span className={`inline-block h-2 w-2 shrink-0 rounded-full ${x.state === "down" ? "bg-destructive" : "bg-attenuated"}`} />
                       <span className="min-w-0 truncate font-medium">{a?.name.replace(/^sw-/, "")} ↔ {b?.name.replace(/^sw-/, "")}</span>
                       {onDwdm && <span className="ml-auto shrink-0 rounded border border-dwdm-route px-1 text-[10px] text-dwdm-route">DWDM</span>}
                     </span>
