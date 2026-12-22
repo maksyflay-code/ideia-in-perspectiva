@@ -18,6 +18,9 @@ export type Channel = {
   name: string;
   primary_path: number[];
   secondary_path: number[];
+  /** False while the path is only a suggestion nobody checked against the real fiber route. */
+  confirmed?: boolean;
+  notes?: string;
 };
 export type Network = { pops: Pop[]; links: Link[]; channels: Channel[] };
 

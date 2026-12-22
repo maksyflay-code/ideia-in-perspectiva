@@ -159,6 +159,7 @@ export default function MapPage({ kind }: { kind: MapKind }) {
               className={`mb-1 w-full rounded-md px-3 py-2 text-left font-mono text-sm ${channelId === c.id ? "bg-accent text-accent-foreground" : "hover:bg-muted"}`}
             >
               {c.name}
+              {c.confirmed === false && <span className="block font-sans text-[11px] text-standby">caminho a confirmar</span>}
             </button>
           ))}
           {ch && (

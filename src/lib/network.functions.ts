@@ -21,6 +21,8 @@ export const getNetwork = createServerFn({ method: "GET" }).handler(async (): Pr
       name: string;
       primary_path: string;
       secondary_path: string;
+      confirmed: number;
+      notes: string;
     }[]
   ).map(
     (c): Channel => ({
@@ -28,6 +30,8 @@ export const getNetwork = createServerFn({ method: "GET" }).handler(async (): Pr
       name: c.name,
       primary_path: JSON.parse(c.primary_path),
       secondary_path: JSON.parse(c.secondary_path),
+      confirmed: c.confirmed !== 0,
+      notes: c.notes ?? "",
     }),
   );
   return { pops: pops.map((p) => ({ ...p })), links: links.map((l) => ({ ...l })), channels };
@@ -137,6 +141,7 @@ const channelSchema = z.object({
   name: z.string().trim().min(1).max(80),
   primary_path: z.array(z.number().int()).min(2),
   secondary_path: z.array(z.number().int()).default([]),
+  confirmed: z.boolean().default(true),
 });
 
 export const saveChannel = createServerFn({ method: "POST" })
@@ -147,12 +152,12 @@ export const saveChannel = createServerFn({ method: "POST" })
     const p = JSON.stringify(data.primary_path);
     const s = JSON.stringify(data.secondary_path);
     if (data.id)
-      d.prepare("UPDATE channels SET name=?, primary_path=?, secondary_path=? WHERE id=?").run(
-        data.name, p, s, data.id,
+      d.prepare("UPDATE channels SET name=?, primary_path=?, secondary_path=?, confirmed=? WHERE id=?").run(
+        data.name, p, s, data.confirmed ? 1 : 0, data.id,
       );
     else
-      d.prepare("INSERT INTO channels (name, primary_path, secondary_path) VALUES (?,?,?)").run(
-        data.name, p, s,
+      d.prepare("INSERT INTO channels (name, primary_path, secondary_path, confirmed) VALUES (?,?,?,?)").run(
+        data.name, p, s, data.confirmed ? 1 : 0,
       );
     return { ok: true };
   });
@@ -372,3 +377,25 @@ export const applySobralCorrections = createServerFn({ method: "POST" }).handler
   const service = await import("@/server/sobral-correction.server");
   return service.applySobralCorrections(await db());
 });
+
+export const importZabbixChannels = createServerFn({ method: "POST" }).handler(async () => {
+  await (await auth()).requireAdmin();
+  const service = await import("@/server/channels.server");
+  return service.importZabbixChannels(await db());
+});
+
+export const confirmChannel = createServerFn({ method: "POST" })
+  .inputValidator(z.object({ id: z.number().int() }))
+  .handler(async ({ data }) => {
+    await (await auth()).requireAdmin();
+    const service = await import("@/server/channels.server");
+    return service.confirmChannel(await db(), data.id);
+  });
+
+export const relinkEci = createServerFn({ method: "POST" })
+  .inputValidator(z.object({ apply: z.boolean() }))
+  .handler(async ({ data }) => {
+    await (await auth()).requireAdmin();
+    const service = await import("@/server/eci-relink.server");
+    return data.apply ? service.applyEciRelink(await db()) : service.previewEciRelink(await db());
+  });

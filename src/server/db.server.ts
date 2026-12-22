@@ -96,6 +96,10 @@ async function open(): Promise<Db> {
   if (!columns.has("notes")) db.exec("ALTER TABLE links ADD COLUMN notes TEXT NOT NULL DEFAULT ''");
   if (!columns.has("rx_items")) db.exec("ALTER TABLE links ADD COLUMN rx_items TEXT NOT NULL DEFAULT ''");
   if (!columns.has("optical_down_value")) db.exec("ALTER TABLE links ADD COLUMN optical_down_value TEXT NOT NULL DEFAULT ''");
+  // Channels registered before this column were typed in by the admin, so they count as confirmed.
+  const channelColumns = new Set((db.prepare("PRAGMA table_info(channels)").all() as { name: string }[]).map((c) => c.name));
+  if (!channelColumns.has("confirmed")) db.exec("ALTER TABLE channels ADD COLUMN confirmed INTEGER NOT NULL DEFAULT 1");
+  if (!channelColumns.has("notes")) db.exec("ALTER TABLE channels ADD COLUMN notes TEXT NOT NULL DEFAULT ''");
   const outageSchema = new Set((db.prepare("PRAGMA table_info(outages)").all() as { name: string }[]).map((c) => c.name));
   if (!outageSchema.has("detected_start_at")) db.exec("ALTER TABLE outages ADD COLUMN detected_start_at INTEGER");
   if (!outageSchema.has("detected_recovery_at")) db.exec("ALTER TABLE outages ADD COLUMN detected_recovery_at INTEGER");

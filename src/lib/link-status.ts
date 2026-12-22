@@ -6,11 +6,14 @@ export type InterfaceItem = {
   status: string; state: string; hosts: { host: string }[];
 };
 
+/** Keys accepted as a port's operational state (1 up, 2 down), including the OSC state of the newer ECI template. */
+export const OPER_STATUS_KEY = /net\.if\.status\[|ifOperStatus|mgmtOsc\.operStatus|^dwdmECI\.osc\.\w*oper\w*\[/i;
+
 /** Only operational-interface status can establish a link failure; host alarms cannot. */
 export function interfaceStatus(item: InterfaceItem | undefined, host: string, now = Date.now()): LinkStatus {
   if (!item || !item.hosts.some((h) => h.host === host))
     return { state: "unknown", message: "Item não encontrado neste host" };
-  if (!/net\.if\.status\[|ifOperStatus|mgmtOsc\.operStatus/i.test(item.key_))
+  if (!OPER_STATUS_KEY.test(item.key_))
     return { state: "unknown", message: "Selecione um item de estado operacional da porta (ifOperStatus)" };
   if (item.status !== "0" || item.state !== "0" || Number(item.lastclock) <= 0 || now / 1000 - Number(item.lastclock) > 300)
     return { state: "unknown", message: "Porta sem leitura válida nos últimos 5 minutos" };

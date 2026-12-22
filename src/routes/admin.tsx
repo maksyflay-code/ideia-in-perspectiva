@@ -2,7 +2,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 import { useState, type FormEvent, type ReactNode } from "react";
 import { meQuery, networkQuery } from "@/lib/network.queries";
-import { PENDING_NOTE, deleteItem, importChapadaCoite, importMissingLinks, importOlindinaMontegordo, importFortalezaGlobenetBrdigital, importZabbixHosts, proposeLagRxPorts, applyLagRxPorts, login, logout, saveChannel, saveLink, savePop } from "@/lib/network.functions";
+import { PENDING_NOTE, confirmChannel, importZabbixChannels, deleteItem, importChapadaCoite, importMissingLinks, importOlindinaMontegordo, importFortalezaGlobenetBrdigital, importZabbixHosts, proposeLagRxPorts, applyLagRxPorts, login, logout, saveChannel, saveLink, savePop } from "@/lib/network.functions";
 import { useServerFn } from "@tanstack/react-start";
 import { missingHops, type Channel, type Link as FiberLink, type Network, type Pop } from "@/lib/network.types";
 import LinkMonitorFields, { parseMonitorKind } from "@/components/LinkMonitorFields";
@@ -10,6 +10,7 @@ import DwdmImport from "@/components/DwdmImport";
 import Brand from "@/components/Brand";
 import AlarmTriage from "@/components/AlarmTriage";
 import SobralCorrection from "@/components/SobralCorrection";
+import EciRelink from "@/components/EciRelink";
 import { Button } from "@/components/ui/button";
 
 export const Route = createFileRoute("/admin")({
@@ -448,6 +449,7 @@ function LinksTab({ net, onChange }: { net: Network; onChange: () => void }) {
             {edit && <button type="button" className={ghost} onClick={() => setEdit(null)}>Cancelar</button>}
           </div>
           <SobralCorrection />
+          <EciRelink />
         </form>
       }
       list={
@@ -512,13 +514,17 @@ function ChannelsTab({ net, onChange }: { net: Network; onChange: () => void }) 
   const [nameV, setName] = useState("");
   const [primary, setPrimary] = useState<number[]>([]);
   const [secondary, setSecondary] = useState<number[]>([]);
+  const [confirmed, setConfirmed] = useState(true);
+  const [imported, setImported] = useState<Awaited<ReturnType<typeof importZabbixChannels>> | null>(null);
   const s = useSaver(onChange);
+  const pending = net.channels.filter((c) => c.confirmed === false).length;
   const popName = (id: number) => net.pops.find((p) => p.id === id)?.name ?? "?";
   function load(c: Channel | null) {
     setEdit(c);
     setName(c?.name ?? "");
     setPrimary(c?.primary_path ?? []);
     setSecondary(c?.secondary_path ?? []);
+    setConfirmed(c?.confirmed !== false);
   }
   async function submit(e: FormEvent) {
     e.preventDefault();
@@ -526,7 +532,7 @@ function ChannelsTab({ net, onChange }: { net: Network; onChange: () => void }) 
       await s.run(async () => { throw new Error("A rota principal precisa de pelo menos 2 POPs"); });
       return;
     }
-    const ok = await s.run(() => saveChannel({ data: { id: edit?.id, name: nameV, primary_path: primary, secondary_path: secondary } }));
+    const ok = await s.run(() => saveChannel({ data: { id: edit?.id, name: nameV, primary_path: primary, secondary_path: secondary, confirmed } }));
     if (ok) load(null);
   }
   return (
@@ -537,23 +543,44 @@ function ChannelsTab({ net, onChange }: { net: Network; onChange: () => void }) 
           <input value={nameV} onChange={(e) => setName(e.target.value)} placeholder="Nome (ex: CH-01 SSA-VDC)" className={input} required />
           <PathBuilder label="Rota principal" net={net} path={primary} setPath={setPrimary} />
           <PathBuilder label="Rota reserva (opcional)" net={net} path={secondary} setPath={setSecondary} />
+          {edit?.notes && <p className="text-xs text-muted-foreground">{edit.notes}</p>}
+          <label className="flex items-center gap-2 text-sm">
+            <input type="checkbox" checked={confirmed} onChange={(e) => setConfirmed(e.target.checked)} />
+            Caminho conferido
+          </label>
           {s.err && <p className="text-sm text-destructive">{s.err}</p>}
           <div className="flex gap-2">
             <button className={btn} disabled={s.busy}>Salvar</button>
             {edit && <button type="button" className={ghost} onClick={() => load(null)}>Cancelar</button>}
           </div>
+          <div className="space-y-2 border-t pt-3">
+            <p className="text-xs font-semibold">Canais vistos no Zabbix</p>
+            <p className="text-xs text-muted-foreground">Cadastra os canais com as duas pontas lidas no Zabbix e um caminho sugerido pelos trechos do mapa, marcado como “a confirmar”. Canais já cadastrados com o mesmo nome não são alterados.</p>
+            <button type="button" className={ghost} disabled={s.busy} onClick={() => s.run(async () => setImported(await importZabbixChannels()))}>Cadastrar canais do Zabbix</button>
+            {imported && <div role="status" className="space-y-1 text-xs text-muted-foreground">
+              <p>{imported.created.length} canal(is) cadastrado(s) · {imported.existing} já existia(m).</p>
+              {imported.skipped.map((k) => <p key={k.name} className="text-destructive">{k.name}: {k.reason}</p>)}
+              <p>Não cadastrados, ponta sem confirmação: {imported.unresolved.join("; ")}.</p>
+            </div>}
+          </div>
         </form>
       }
       list={
         <table className="w-full">
+          {pending > 0 && <caption className="mb-2 text-left text-xs text-standby">{pending} canal(is) com caminho a confirmar. Clique em Editar para corrigir o percurso ou em Confirmar se estiver certo.</caption>}
           <thead><tr><th className={th}>Canal</th><th className={th}>Principal</th><th className={th}>Reserva</th><th className={th} /></tr></thead>
           <tbody>
             {net.channels.map((c) => (
               <tr key={c.id}>
-                <td className={`${td} font-mono`}>{c.name}</td>
+                <td className={`${td} font-mono`}>
+                  {c.name}
+                  <span className={`block font-sans text-xs ${c.confirmed === false ? "text-standby" : "text-muted-foreground"}`}>{c.confirmed === false ? "A confirmar" : "Confirmado"}</span>
+                  {missingHops(c.primary_path, net.links).length > 0 && <span className="block font-sans text-xs text-destructive">Há salto sem trecho cadastrado</span>}
+                </td>
                 <td className={`${td} font-mono text-xs`}>{c.primary_path.map(popName).join(" → ")}</td>
                 <td className={`${td} font-mono text-xs text-muted-foreground`}>{c.secondary_path.map(popName).join(" → ") || "—"}</td>
                 <td className={`${td} space-x-3 text-right`}>
+                  {c.confirmed === false && <button className="text-xs text-primary hover:underline" onClick={() => s.run(() => confirmChannel({ data: { id: c.id } }))}>Confirmar</button>}
                   <button className="text-xs text-primary hover:underline" onClick={() => load(c)}>Editar</button>
                   <Del kind="channels" id={c.id} onChange={onChange} />
                 </td>
