@@ -3,7 +3,7 @@ import type { Db } from "@/server/db.server";
 import type { Link } from "@/lib/network.types";
 import type { LinkStatus } from "@/lib/link-status";
 import type { Outage, OutagePort, OutagesResult, OpticalPoint, RepairOpticalSample, ZabbixOutageEvent } from "@/lib/outages";
-import { matchOutageEvents } from "@/lib/outages";
+import { matchOutageEvents, stableBefore } from "@/lib/outages";
 import { queryZabbix } from "@/server/zabbix.server";
 
 type OutageRow = {
@@ -275,27 +275,29 @@ export async function syncEventTimes(db: Db, links: Link[]) {
 
 const BEFORE_WINDOW_SECONDS = 48 * 60 * 60;
 
-/** Last healthy Rx within 48 hours before the failure; never use failed/-40 readings. */
+/** Stable Rx within 48 hours before the failure; never use failed/-40 readings or the flapping right before the alarm. */
 async function lastHealthyBefore(rxItemId: string, historyType: number, threshold: number, startedAt: number) {
+  const from = Math.max(0, startedAt - BEFORE_WINDOW_SECONDS);
   const history = await queryZabbix("history.get", {
     output: "extend",
     history: historyType,
     itemids: [rxItemId],
-    time_from: Math.max(0, startedAt - BEFORE_WINDOW_SECONDS),
+    time_from: from,
     time_till: startedAt,
     sortfield: "clock",
     sortorder: "DESC",
-    limit: 1000,
+    limit: 6000,
   }) as { clock: string; value: string }[];
   // Without a real limit (0), accept any reading above the no-light floor, except the 0 some cards publish for "no reading".
   const floor = threshold === 0 ? -40 : threshold;
-  const healthy = history.find((entry) => {
-    const value = Number(entry.value);
-    const clock = Number(entry.clock);
-    return Number.isFinite(clock) && clock >= Math.max(0, startedAt - BEFORE_WINDOW_SECONDS) && clock <= startedAt
-      && entry.value !== "" && Number.isFinite(value) && value > floor && (threshold !== 0 || value !== 0);
+  const readings = history
+    .filter((entry) => entry.value !== "")
+    .map((entry) => ({ clock: Number(entry.clock), value: Number(entry.value) }))
+    .filter((entry) => Number.isFinite(entry.clock) && entry.clock >= from && entry.clock <= startedAt);
+  return stableBefore(readings, (value) => {
+    if (!Number.isFinite(value) || (threshold === 0 && value === 0)) return null;
+    return value > floor;
   });
-  return healthy ? { rx: Number(healthy.value), clock: Number(healthy.clock) } : null;
 }
 
 export async function fillBeforeSignals(db: Db) {

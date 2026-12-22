@@ -104,6 +104,16 @@ async function open(): Promise<Db> {
   if (!outageSchema.has("events_checked")) db.exec("ALTER TABLE outages ADD COLUMN events_checked INTEGER NOT NULL DEFAULT 0");
   // Ports whose limit was never reported (0) were skipped by the old history search; look again once per start.
   db.exec("UPDATE outage_ports SET before_checked=0 WHERE threshold=0 AND before_rx IS NULL");
+  // One-time recheck: references saved before the stable-signal rule may sit inside the flapping right before the alarm.
+  // Limited to the last 7 days so an expired Zabbix history cannot erase an older saved reading.
+  const version = (db.prepare("PRAGMA user_version").get() as { user_version: number }).user_version;
+  if (version < 1) {
+    const since = Math.floor(Date.now() / 1000) - 7 * 24 * 60 * 60;
+    db.prepare(`UPDATE outage_ports SET before_checked=0
+      WHERE outage_id IN (SELECT id FROM outages WHERE started_at >= ?)`).run(since);
+    db.prepare("UPDATE outages SET before_checked=0 WHERE started_at >= ?").run(since);
+    db.exec("PRAGMA user_version = 1");
+  }
   applyDefaultLinkNotes(db);
   const count = (db.prepare("SELECT COUNT(*) AS n FROM pops").get() as { n: number }).n;
   if (count === 0 && process.env["SEED_DEMO"] !== "0") seed(db);

@@ -99,6 +99,24 @@ describe("Rompimentos e validação do reparo", () => {
     db.close();
   });
 
+  it("ignora a oscilação logo antes do alarme e usa o último sinal estável", async () => {
+    const db = await database();
+    const startedAt = 1_000_000;
+    syncOutages(db as Db, [link], { "50": down }, { "50": [{ ...sample, threshold: 0 }] }, startedAt);
+    const at = (minutes: number, value: string) => ({ clock: String(startedAt - minutes * 60), value });
+    vi.mocked(queryZabbix).mockResolvedValue([
+      at(0, "-48.1"), at(1, "-48.1"), at(2, "-48.1"),
+      at(3, "-22.1"), at(4, "-21"), at(5, "-21.1"),
+      at(6, "-48.1"), at(7, "-48.1"),
+      at(8, "-21.1"),
+      at(9, "-48.1"), at(170, "-48.1"),
+      at(171, "-21.2"), at(190, "-21"), at(210, "-20.8"),
+    ]);
+    await fillBeforeSignals(db as Db);
+    expect(readOutages(db as Db).active[0]?.ports[0]?.before).toEqual({ rx: -21.2, clock: startedAt - 171 * 60 });
+    db.close();
+  });
+
   it("busca somente as 48 horas anteriores à falha e aceita a leitura no limite da janela", async () => {
     const db = await database();
     const startedAt = 1_000_000;
