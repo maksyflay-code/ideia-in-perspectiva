@@ -59,9 +59,12 @@ describe("Navegação pelos rompimentos", () => {
     expect(view.getByText(/Normalizado em/)).toBeVisible();
   });
 
-  it("abre o Rx de cada porta sem mover o mapa ou usar o item de status", () => {
+  it.each([
+    ["eci-serrinha", "eci-valente"],
+    ["sw-pataiba", "sw-satirodias"],
+  ])("abre o Rx de %s e %s sem mover o mapa ou usar o item de status", (firstHost, secondHost) => {
     const onFocus = vi.fn();
-    const ports = ["eci-serrinha", "eci-valente"].map((host, index) => ({
+    const ports = [firstHost, secondHost].map((host, index) => ({
       rxItemId: String(9000 + index), host, port: "OSC osc100-u2/0 · Rx Power",
       threshold: null, before: { rx: -22.1, clock: 900 }, after: { rx: -20.2, clock: 1200 },
     }));
