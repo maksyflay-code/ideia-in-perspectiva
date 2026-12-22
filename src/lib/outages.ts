@@ -38,6 +38,8 @@ export type Outage = {
 };
 
 export type OutagesResult = {
+  /** Public Zabbix frontend address, without credentials. */
+  zabbixUrl?: string;
   active: Outage[];
   recovered: Outage[];
   error?: string;

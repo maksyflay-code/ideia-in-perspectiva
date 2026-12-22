@@ -1,3 +1,5 @@
+import { ExternalLink } from "lucide-react";
+import { zabbixRxHistoryUrl } from "@/lib/zabbix-history";
 import type { Network } from "@/lib/network.types";
 import { mapLabel } from "@/lib/map-layout";
 import { repairDelta, type Outage, type OutagesResult } from "@/lib/outages";
@@ -69,24 +71,35 @@ export default function OutagesPanel({
               before: outage.before, after: outage.after,
             }];
             return (
-              <button
-                key={outage.id}
-                onClick={() => onFocus((from.lng + to.lng) / 2, (from.lat + to.lat) / 2)}
-                className="mb-2 w-full rounded-md border px-2 py-1.5 text-left text-xs hover:bg-muted"
-              >
+              <div key={outage.id} className="mb-2 w-full rounded-md border px-2 py-1.5 text-left text-xs">
+                <button
+                  onClick={() => onFocus((from.lng + to.lng) / 2, (from.lat + to.lat) / 2)}
+                  className="block w-full rounded text-left hover:bg-muted"
+                >
                 <span className="flex items-center gap-2">
                   <span className="inline-block h-2 w-2 shrink-0 rounded-full bg-online" />
                   <span className="min-w-0 truncate font-medium">{name(from.name)} ↔ {name(to.name)}</span>
                 </span>
                 <span className="block text-online">{outage.recoveryExact ? "Normalizado em" : "Normalização detectada em"} {when(outage.recoveredAt ?? outage.startedAt)}</span>
+                </button>
                 {!outage.ports.length && !outage.host && (
                   <span className="mt-1 block text-muted-foreground">Nenhuma leitura de potência óptica foi encontrada no Zabbix para a porta monitorada deste trecho.</span>
                 )}
                 {ports.map((port) => {
                   const delta = repairDelta(port.before, port.after);
+                  const historyUrl = zabbixRxHistoryUrl(data?.zabbixUrl, port.rxItemId);
+                  const portName = `${port.host}${port.host && port.port ? " · " : ""}${port.port || "Potência óptica"}`;
                   return (
                     <span key={port.rxItemId || `${port.host}:${port.port}`} className="mt-2 block rounded border border-border/60 p-1.5">
-                      <span className="block break-words font-medium" title={port.port}>{port.host}{port.host && port.port ? " · " : ""}{port.port || "Potência óptica"}</span>
+                      {historyUrl ? (
+                        <a href={historyUrl} target="_blank" rel="noopener noreferrer"
+                          aria-label={`Ver Rx no Zabbix: ${portName} (nova aba)`}
+                          className="block rounded break-words font-medium text-primary underline-offset-2 hover:underline"
+                          title={port.port}>
+                          <span className="block">{portName}</span>
+                          <span className="mt-1 flex items-center gap-1">Ver Rx no Zabbix <ExternalLink className="h-3 w-3" aria-hidden="true" /></span>
+                        </a>
+                      ) : <span className="block break-words font-medium" title={port.port}>{portName}</span>}
                       <span className="mt-1 grid grid-cols-2 gap-2">
                         <span>Antes da falha<br /><strong className="font-mono">{port.before ? rx(port.before.rx) : "Sem histórico"}</strong></span>
                         <span>Depois do reparo<br /><strong className="font-mono">{port.after ? rx(port.after.rx) : "Sem leitura"}</strong></span>
@@ -100,7 +113,7 @@ export default function OutagesPanel({
                     </span>
                   );
                 })}
-              </button>
+              </div>
             );
           })}
         </div>

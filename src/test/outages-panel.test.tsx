@@ -59,6 +59,32 @@ describe("Navegação pelos rompimentos", () => {
     expect(view.getByText(/Normalizado em/)).toBeVisible();
   });
 
+  it("abre o Rx de cada porta sem mover o mapa ou usar o item de status", () => {
+    const onFocus = vi.fn();
+    const ports = ["eci-serrinha", "eci-valente"].map((host, index) => ({
+      rxItemId: String(9000 + index), host, port: "OSC osc100-u2/0 · Rx Power",
+      threshold: null, before: { rx: -22.1, clock: 900 }, after: { rx: -20.2, clock: 1200 },
+    }));
+    const view = render(<OutagesPanel data={{ ...data, zabbixUrl: "https://monitor.test/zabbix", recovered: [{ ...data.recovered[0]!, ports }] }} network={network} onFocus={onFocus} />);
+    for (const [index, port] of ports.entries()) {
+      const link = view.getByRole("link", { name: `Ver Rx no Zabbix: ${port.host} · ${port.port} (nova aba)` });
+      expect(new URL(link.getAttribute("href")!).searchParams.getAll("itemids[]")).toEqual([String(9000 + index)]);
+      expect(link).toHaveAttribute("target", "_blank");
+      expect(link).toHaveAttribute("rel", "noopener noreferrer");
+      expect(link.closest("button")).toBeNull();
+      fireEvent.click(link);
+    }
+    expect(onFocus).not.toHaveBeenCalled();
+    fireEvent.click(view.getByRole("button"));
+    expect(onFocus).toHaveBeenCalledWith(-40.5, -11.5);
+  });
+
+  it("mantém cartões antigos sem inventar o item Rx", () => {
+    const view = render(<OutagesPanel data={{ ...data, zabbixUrl: "https://monitor.test" }} network={network} onFocus={vi.fn()} />);
+    expect(view.queryByRole("link")).toBeNull();
+    expect(view.getByText("-14,00 dBm")).toBeVisible();
+  });
+
   it("não apresenta a detecção do mapa como horário real do evento", () => {
     const outage = { ...data.recovered[0]!, recoveredAt: null, startExact: false, recoveryExact: false };
     const view = render(<OutagesPanel data={{ active: [outage], recovered: [] }} network={network} onFocus={vi.fn()} />);

@@ -1,3 +1,4 @@
+import { zabbixFrontendUrl } from "@/lib/zabbix-history";
 import type { Db } from "@/server/db.server";
 import type { Link } from "@/lib/network.types";
 import type { LinkStatus } from "@/lib/link-status";
@@ -81,7 +82,9 @@ export function readOutages(db: Db): OutagesResult {
     list.push(mapPort(row));
     ports.set(row.outage_id, list);
   }
+  const zabbixUrl = zabbixFrontendUrl(process.env["ZABBIX_URL"] || "");
   return {
+    ...(zabbixUrl ? { zabbixUrl } : {}),
     active: active.map((row) => mapOutage(row, ports.get(row.id) ?? [])),
     recovered: recovered.map((row) => mapOutage(row, ports.get(row.id) ?? [])),
   };
