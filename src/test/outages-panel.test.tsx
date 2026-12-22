@@ -92,3 +92,30 @@ describe("Navegação pelos rompimentos", () => {
     expect(view.queryByText(/Desde/)).toBeNull();
   });
 });
+
+
+describe("Comparação máximo anterior × último atual", () => {
+  it.each([
+    [-20, -20.23, "Piorou 0,23 dB"],
+    [-20, -17, "Melhorou 3,00 dB"],
+    [-20, -20, "Manteve igual 0,00 dB"],
+  ])("compara %s com %s, sem usar a normalização salva", (before, current, text) => {
+    const outage = data.recovered[0]!;
+    const port = { rxItemId: "99480", host: "eci-valente", port: "OSC osc100-u2/0", threshold: null,
+      beforeIsMaximum: true, before: { rx: before, clock: 900 }, after: { rx: -12, clock: 1200 }, current: { rx: current, clock: 1500 } };
+    const view = render(<OutagesPanel data={{ active: [], recovered: [{ ...outage, ports: [port] }] }} network={network} onFocus={vi.fn()} />);
+    expect(view.getByText(text)).toBeVisible();
+    expect(view.getByText("Máximo antes · 48 horas")).toBeVisible();
+    expect(view.getByText("Último atual")).toBeVisible();
+    expect(view.queryByText("-12,00 dBm")).toBeNull();
+  });
+  it("atual indisponível não mostra melhora com o sinal antigo", () => {
+    const outage = data.recovered[0]!;
+    const port = { rxItemId: "99480", host: "eci-valente", port: "OSC osc100-u2/0", threshold: null,
+      before: { rx: -20, clock: 900 }, after: { rx: -12, clock: 1200 }, current: null };
+    const view = render(<OutagesPanel data={{ active: [], recovered: [{ ...outage, ports: [port] }] }} network={network} onFocus={vi.fn()} />);
+    expect(view.getByText("Sem leitura atual")).toBeVisible();
+    expect(view.queryByText(/Melhorou/)).toBeNull();
+    expect(view.queryByText("-12,00 dBm")).toBeNull();
+  });
+});

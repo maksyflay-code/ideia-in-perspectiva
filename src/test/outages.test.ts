@@ -4,7 +4,7 @@ import type { Link } from "@/lib/network.types";
 import type { LinkStatus } from "@/lib/link-status";
 import type { RepairOpticalSample } from "@/lib/outages";
 import { queryZabbix } from "@/server/zabbix.server";
-import { fillBeforeSignals, readOutages, syncEventTimes, syncOutages } from "@/server/outages.server";
+import { fillBeforeSignals, readOutages, syncEventTimes, syncOutages, readCurrentRepairSignals } from "@/server/outages.server";
 
 vi.mock("@/server/zabbix.server", () => ({ queryZabbix: vi.fn() }));
 
@@ -85,7 +85,7 @@ describe("Rompimentos e validação do reparo", () => {
     db.close();
   });
 
-  it("usa a última potência boa anterior, não uma leitura de fibra sem luz", async () => {
+  it("usa o máximo válido anterior, não a média, a última leitura ou fibra sem luz", async () => {
     const db = await database();
     syncOutages(db as Db, [link], { "50": down }, { "50": [sample] }, 1000);
     vi.mocked(queryZabbix).mockResolvedValue([
@@ -94,12 +94,12 @@ describe("Rompimentos e validação do reparo", () => {
       { clock: "900", value: "-12.75" },
     ]);
     await fillBeforeSignals(db as Db);
-    expect(readOutages(db as Db).active[0]?.before).toEqual({ rx: -19, clock: 950 });
+    expect(readOutages(db as Db).active[0]?.before).toEqual({ rx: -12.75, clock: 900 });
     expect(vi.mocked(queryZabbix).mock.calls[0]?.[1]).toMatchObject({ itemids: ["9000"], history: 0, time_till: 1000 });
     db.close();
   });
 
-  it("ignora a oscilação logo antes do alarme e usa o último sinal estável", async () => {
+  it("usa o maior Rx das 48 horas, não o último sinal estável", async () => {
     const db = await database();
     const startedAt = 1_000_000;
     syncOutages(db as Db, [link], { "50": down }, { "50": [{ ...sample, threshold: 0 }] }, startedAt);
@@ -113,7 +113,7 @@ describe("Rompimentos e validação do reparo", () => {
       at(171, "-21.2"), at(190, "-21"), at(210, "-20.8"),
     ]);
     await fillBeforeSignals(db as Db);
-    expect(readOutages(db as Db).active[0]?.ports[0]?.before).toEqual({ rx: -21.2, clock: startedAt - 171 * 60 });
+    expect(readOutages(db as Db).active[0]?.ports[0]?.before).toEqual({ rx: -20.8, clock: startedAt - 210 * 60 });
     db.close();
   });
 
@@ -294,4 +294,57 @@ describe("Rompimentos e validação do reparo", () => {
     expect(repaired?.ports[0]?.after).toEqual({ rx: -11, clock: 1260 });
     db.close();
   });
+});
+
+
+describe("Último Rx atual dos reparos", () => {
+  it("consulta o mesmo item por porta, acompanha mudanças e preserva a normalização", async () => {
+    const db = await database();
+    syncOutages(db as Db, [link], { "50": down }, { "50": [sample] }, 1000);
+    syncOutages(db as Db, [link], { "50": up }, { "50": [{ ...sample, rx: -20.2, clock: 1200 }] }, 1200);
+    const saved = readOutages(db as Db);
+    const item = { itemid: "9000", lastvalue: "-20.23", lastclock: "1900", state: "0", status: "0", hosts: [{ host: sample.host }] };
+    vi.mocked(queryZabbix).mockResolvedValue([item]);
+    const first = await readCurrentRepairSignals(saved, 2000);
+    expect(first.recovered[0]?.ports[0]?.current).toEqual({ rx: -20.23, clock: 1900 });
+    expect(vi.mocked(queryZabbix).mock.calls.at(-1)).toEqual(["item.get", expect.objectContaining({ itemids: ["9000"] })]);
+    vi.mocked(queryZabbix).mockResolvedValue([{ ...item, lastvalue: "-21", lastclock: "1950" }]);
+    expect((await readCurrentRepairSignals(saved, 2000)).recovered[0]?.ports[0]?.current?.rx).toBe(-21);
+    expect(readOutages(db as Db).recovered[0]?.ports[0]?.after).toEqual({ rx: -20.2, clock: 1200 });
+    db.close();
+  });
+  it.each([
+    { lastclock: "1600" }, { lastclock: "2100" }, { lastclock: "1199" },
+    { state: "1" }, { status: "1" }, { lastvalue: "" }, { lastvalue: "0" },
+    { hosts: [{ host: "sw-outro" }] },
+  ])("não substitui uma leitura atual inválida pelo sinal salvo: %j", async (invalid) => {
+    const db = await database();
+    syncOutages(db as Db, [link], { "50": down }, { "50": [sample] }, 1000);
+    syncOutages(db as Db, [link], { "50": up }, { "50": [{ ...sample, rx: -20.2, clock: 1200 }] }, 1200);
+    vi.mocked(queryZabbix).mockResolvedValue([{ itemid: "9000", lastvalue: "-20", lastclock: "1900", state: "0", status: "0", hosts: [{ host: sample.host }], ...invalid }]);
+    const result = await readCurrentRepairSignals(readOutages(db as Db), 2000);
+    expect(result.recovered[0]?.ports[0]?.current).toBeNull();
+    expect(result.recovered[0]?.ports[0]?.after?.rx).toBe(-20.2);
+    db.close();
+  });
+  it("falha de consulta deixa o atual indisponível", async () => {
+    const db = await database();
+    syncOutages(db as Db, [link], { "50": down }, { "50": [sample] }, 1000);
+    syncOutages(db as Db, [link], { "50": up }, { "50": [sample] }, 1200);
+    vi.mocked(queryZabbix).mockRejectedValue(new Error("indisponível"));
+    expect((await readCurrentRepairSignals(readOutages(db as Db), 2000)).recovered[0]?.ports[0]?.current).toBeNull();
+    db.close();
+  });
+});
+
+
+it("consulta também o item Rx de um reparo antigo sem linhas por porta", async () => {
+  const db = await database();
+  syncOutages(db as Db, [link], { "50": down }, { "50": [sample] }, 1000);
+  syncOutages(db as Db, [link], { "50": up }, { "50": [{ ...sample, rx: -20.2, clock: 1200 }] }, 1200);
+  db.exec("DELETE FROM outage_ports");
+  vi.mocked(queryZabbix).mockResolvedValue([{ itemid: "9000", lastvalue: "-20.23", lastclock: "1900", state: "0", status: "0", hosts: [{ host: sample.host }] }]);
+  expect((await readCurrentRepairSignals(readOutages(db as Db), 2000)).recovered[0]?.current).toEqual({ rx: -20.23, clock: 1900 });
+  expect(readOutages(db as Db).recovered[0]?.after?.rx).toBe(-20.2);
+  db.close();
 });

@@ -18,6 +18,9 @@ export type OutagePort = {
   threshold: number | null;
   before: OpticalPoint | null;
   after: OpticalPoint | null;
+  /** Live value for comparison, separate from the stored recovery reading. */
+  current?: OpticalPoint | null;
+  beforeIsMaximum?: boolean;
 };
 
 export type Outage = {
@@ -28,6 +31,9 @@ export type Outage = {
   startExact: boolean;
   recoveryExact: boolean;
   message: string;
+  rxItemId?: string;
+  current?: OpticalPoint | null;
+  beforeIsMaximum?: boolean;
   /** Legacy single-port fields keep events recorded before per-port comparisons readable. */
   before: OpticalPoint | null;
   after: OpticalPoint | null;
@@ -93,28 +99,17 @@ export function repairDelta(before: OpticalPoint | null, after: OpticalPoint | n
   return before && after ? after.rx - before.rx : null;
 }
 
-/** Minimum continuous light for a reading to count as the stable signal before a failure. */
-export const STABLE_BEFORE_SECONDS = 30 * 60;
-
-/**
- * Picks the pre-failure reference from readings sorted newest first. A fibre often flaps for a
- * while before the alarm opens, so the newest reading of the latest period with at least 30
- * minutes of continuous light wins; only when no such period exists is the newest lit reading used.
- * `isLit` is false for no-light readings and null for entries that are not a reading at all.
- */
-export function stableBefore(
+/** Highest valid Rx, not an average or the most recent stable reading. Ties prefer the newest clock. */
+export function maximumBefore(
   history: { clock: number; value: number }[],
   isLit: (value: number) => boolean | null,
 ): OpticalPoint | null {
-  let fallback: OpticalPoint | null = null;
-  let newest: OpticalPoint | null = null;
+  let maximum: OpticalPoint | null = null;
   for (const entry of history) {
-    const lit = isLit(entry.value);
-    if (lit === null) continue;
-    if (!lit) { newest = null; continue; }
-    newest ??= { rx: entry.value, clock: entry.clock };
-    fallback ??= newest;
-    if (newest.clock - entry.clock >= STABLE_BEFORE_SECONDS) return newest;
+    if (isLit(entry.value) !== true) continue;
+    if (!maximum || entry.value > maximum.rx || (entry.value === maximum.rx && entry.clock > maximum.clock)) {
+      maximum = { rx: entry.value, clock: entry.clock };
+    }
   }
-  return fallback;
+  return maximum;
 }

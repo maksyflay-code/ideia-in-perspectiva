@@ -67,8 +67,9 @@ export default function OutagesPanel({
           <p className="mb-2 px-1 font-mono text-[11px] uppercase tracking-wider text-muted-foreground">Reparos recentes</p>
           {recovered.map(({ outage, from, to }) => {
             const ports = outage.ports.length ? outage.ports : [{
-              rxItemId: "", host: outage.host, port: outage.port, threshold: outage.threshold,
-              before: outage.before, after: outage.after,
+              rxItemId: outage.rxItemId ?? "", host: outage.host, port: outage.port, threshold: outage.threshold,
+              before: outage.before, after: outage.after, beforeIsMaximum: outage.beforeIsMaximum,
+              ...("current" in outage ? { current: outage.current ?? null } : {}),
             }];
             return (
               <div key={outage.id} className="mb-2 w-full rounded-md border px-2 py-1.5 text-left text-xs">
@@ -86,7 +87,9 @@ export default function OutagesPanel({
                   <span className="mt-1 block text-muted-foreground">Nenhuma leitura de potência óptica foi encontrada no Zabbix para a porta monitorada deste trecho.</span>
                 )}
                 {ports.map((port) => {
-                  const delta = repairDelta(port.before, port.after);
+                  const currentMode = "current" in port;
+                  const after = currentMode ? port.current ?? null : port.after;
+                  const delta = repairDelta(port.before, after);
                   const historyUrl = zabbixRxHistoryUrl(data?.zabbixUrl, port.rxItemId);
                   const portName = `${port.host}${port.host && port.port ? " · " : ""}${port.port || "Potência óptica"}`;
                   return (
@@ -101,12 +104,13 @@ export default function OutagesPanel({
                         </a>
                       ) : <span className="block break-words font-medium" title={port.port}>{portName}</span>}
                       <span className="mt-1 grid grid-cols-2 gap-2">
-                        <span>Antes da falha<br /><strong className="font-mono">{port.before ? rx(port.before.rx) : "Sem histórico"}</strong></span>
-                        <span>Depois do reparo<br /><strong className="font-mono">{port.after ? rx(port.after.rx) : "Sem leitura"}</strong></span>
+                        <span>{port.beforeIsMaximum ? "Máximo antes · 48 horas" : "Antes da falha"}<br /><strong className="font-mono">{port.before ? rx(port.before.rx) : "Sem histórico"}</strong></span>
+                        <span>{currentMode ? "Último atual" : "Depois do reparo"}<br /><strong className="font-mono">{after ? rx(after.rx) : "Sem leitura atual"}</strong></span>
                       </span>
+                      {currentMode && after && <span className="mt-1 block text-muted-foreground">Leitura atual em {when(after.clock)}{after.rx <= -40 ? " · Sem luz" : ""}</span>}
                       {delta !== null && (
                         <span className={`mt-1 block font-medium ${delta >= 0 ? "text-online" : "text-standby"}`}>
-                          {delta >= 0 ? "Melhorou" : "Piorou"} {Math.abs(delta).toFixed(2).replace(".", ",")} dB
+                          {delta === 0 ? "Manteve igual" : delta > 0 ? "Melhorou" : "Piorou"} {Math.abs(delta).toFixed(2).replace(".", ",")} dB
                         </span>
                       )}
                       {port.threshold !== null && <span className="block text-muted-foreground">Limite {rx(port.threshold)}</span>}

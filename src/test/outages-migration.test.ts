@@ -41,6 +41,17 @@ describe("Atualização dos rompimentos existentes", () => {
     const columns = (db.prepare("PRAGMA table_info(outages)").all() as { name: string }[]).map((column) => column.name);
     expect(columns).toEqual(expect.arrayContaining(["detected_start_at", "detected_recovery_at", "start_eventid", "recovery_eventid", "events_checked"]));
     expect(db.prepare("SELECT id,started_at,events_checked FROM outages").get()).toMatchObject({ id: 10, started_at: 1000, events_checked: 0 });
+    const now = Math.floor(Date.now() / 1000);
+    db.prepare("INSERT INTO outages(id,link_id,started_at,recovered_at,before_rx,before_clock,before_checked,after_rx,after_clock) VALUES(11,50,?,?,?,?,?,?,?)").run(now - 3600, now - 1800, -21.2, now - 3700, 1, -20.2, now - 1800);
+    db.prepare("INSERT INTO outage_ports(outage_id,rx_itemid,history_type,threshold,before_rx,before_clock,before_checked,after_rx,after_clock) VALUES(11,'99480',0,0,?,?,1,?,?)").run(-21.2, now - 3700, -20.2, now - 1800);
+    db.exec("PRAGMA user_version = 1");
     (db as unknown as { close: () => void }).close();
+    vi.resetModules();
+    const reopened = await (await import("@/server/db.server")).getDb();
+    expect(reopened.prepare("PRAGMA user_version").get()).toMatchObject({ user_version: 2 });
+    expect(reopened.prepare("SELECT before_checked,before_rx,after_rx,after_clock FROM outages WHERE id=11").get()).toMatchObject({ before_checked: 0, before_rx: -21.2, after_rx: -20.2, after_clock: now - 1800 });
+    expect(reopened.prepare("SELECT before_checked,before_rx,after_rx FROM outage_ports WHERE outage_id=11").get()).toMatchObject({ before_checked: 0, before_rx: -21.2, after_rx: -20.2 });
+    (reopened as unknown as { close: () => void }).close();
+
   });
 });

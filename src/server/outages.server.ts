@@ -3,10 +3,12 @@ import type { Db } from "@/server/db.server";
 import type { Link } from "@/lib/network.types";
 import type { LinkStatus } from "@/lib/link-status";
 import type { Outage, OutagePort, OutagesResult, OpticalPoint, RepairOpticalSample, ZabbixOutageEvent } from "@/lib/outages";
-import { matchOutageEvents, stableBefore } from "@/lib/outages";
+import { matchOutageEvents, maximumBefore } from "@/lib/outages";
 import { queryZabbix } from "@/server/zabbix.server";
 
 type OutageRow = {
+  rx_itemid: string;
+  before_checked: number;
   id: number;
   link_id: number;
   started_at: number;
@@ -25,6 +27,7 @@ type OutageRow = {
 
 type OutagePortRow = {
   outage_id: number;
+  before_checked: number;
   rx_itemid: string;
   host: string;
   port: string;
@@ -35,7 +38,7 @@ type OutagePortRow = {
   after_clock: number | null;
 };
 
-const outageColumns = `id,link_id,started_at,recovered_at,message,before_rx,before_clock,after_rx,after_clock,threshold,host,port,start_eventid,recovery_eventid`;
+const outageColumns = `rx_itemid,before_checked,id,link_id,started_at,recovered_at,message,before_rx,before_clock,after_rx,after_clock,threshold,host,port,start_eventid,recovery_eventid`;
 /** A limit of 0 means the switch/card never reported one; it is not a real limit. */
 const limit = (value: number | null) => (value === 0 ? null : value);
 const point = (rx: number | null, clock: number | null): OpticalPoint | null =>
@@ -48,12 +51,15 @@ function mapPort(row: OutagePortRow): OutagePort {
     port: row.port,
     threshold: limit(row.threshold),
     before: point(row.before_rx, row.before_clock),
+    beforeIsMaximum: row.before_checked === 2,
     after: point(row.after_rx, row.after_clock),
   };
 }
 
 function mapOutage(row: OutageRow, ports: OutagePort[]): Outage {
   return {
+    rxItemId: row.rx_itemid,
+    beforeIsMaximum: row.before_checked === 2,
     id: row.id,
     linkId: row.link_id,
     startedAt: row.started_at,
@@ -74,7 +80,7 @@ export function readOutages(db: Db): OutagesResult {
   const active = db.prepare(`SELECT ${outageColumns} FROM outages WHERE recovered_at IS NULL ORDER BY started_at DESC`).all() as OutageRow[];
   const recovered = db.prepare(`SELECT ${outageColumns} FROM outages WHERE recovered_at IS NOT NULL ORDER BY recovered_at DESC LIMIT 20`).all() as OutageRow[];
   const rows = [...active, ...recovered];
-  const portRows = (rows.length ? db.prepare(`SELECT outage_id,rx_itemid,host,port,threshold,before_rx,before_clock,after_rx,after_clock
+  const portRows = (rows.length ? db.prepare(`SELECT outage_id,before_checked,rx_itemid,host,port,threshold,before_rx,before_clock,after_rx,after_clock
     FROM outage_ports WHERE outage_id IN (${rows.map(() => "?").join(",")}) ORDER BY host,port`).all(...rows.map((row) => row.id)) : []) as OutagePortRow[];
   const ports = new Map<number, OutagePort[]>();
   for (const row of portRows) {
@@ -275,7 +281,7 @@ export async function syncEventTimes(db: Db, links: Link[]) {
 
 const BEFORE_WINDOW_SECONDS = 48 * 60 * 60;
 
-/** Stable Rx within 48 hours before the failure; never use failed/-40 readings or the flapping right before the alarm. */
+/** Maximum valid Rx within 48 hours before the failure; never use failed/no-light readings. */
 async function lastHealthyBefore(rxItemId: string, historyType: number, threshold: number, startedAt: number) {
   const from = Math.max(0, startedAt - BEFORE_WINDOW_SECONDS);
   const history = await queryZabbix("history.get", {
@@ -294,7 +300,7 @@ async function lastHealthyBefore(rxItemId: string, historyType: number, threshol
     .filter((entry) => entry.value !== "")
     .map((entry) => ({ clock: Number(entry.clock), value: Number(entry.value) }))
     .filter((entry) => Number.isFinite(entry.clock) && entry.clock >= from && entry.clock <= startedAt);
-  return stableBefore(readings, (value) => {
+  return maximumBefore(readings, (value) => {
     if (!Number.isFinite(value) || (threshold === 0 && value === 0)) return null;
     return value > floor;
   });
@@ -315,11 +321,11 @@ export async function fillBeforeSignals(db: Db) {
   for (const row of pendingPorts) {
     try {
       const before = await lastHealthyBefore(row.rx_itemid, row.history_type, row.threshold, row.started_at);
-      db.prepare("UPDATE outage_ports SET before_rx=?,before_clock=?,before_checked=1 WHERE id=?").run(
+      db.prepare("UPDATE outage_ports SET before_rx=?,before_clock=?,before_checked=2 WHERE id=?").run(
         before?.rx ?? null, before?.clock ?? null, row.id,
       );
       // Keep the original first-port fields in sync for events and integrations created before per-port storage.
-      db.prepare("UPDATE outages SET before_rx=?,before_clock=?,before_checked=1 WHERE id=? AND rx_itemid=? AND before_checked=0").run(
+      db.prepare("UPDATE outages SET before_rx=?,before_clock=?,before_checked=2 WHERE id=? AND rx_itemid=? AND before_checked=0").run(
         before?.rx ?? null, before?.clock ?? null, row.outage_id, row.rx_itemid,
       );
     } catch {
@@ -336,7 +342,7 @@ export async function fillBeforeSignals(db: Db) {
   for (const row of pending) {
     try {
       const before = await lastHealthyBefore(row.rx_itemid, row.history_type, row.threshold, row.started_at);
-      db.prepare("UPDATE outages SET before_rx=?,before_clock=?,before_checked=1 WHERE id=?").run(
+      db.prepare("UPDATE outages SET before_rx=?,before_clock=?,before_checked=2 WHERE id=?").run(
         before?.rx ?? null, before?.clock ?? null, row.id,
       );
     } catch {
@@ -354,5 +360,34 @@ export async function updateOutages(
   syncOutages(db, links, statuses, samples);
   await syncEventTimes(db, links);
   await fillBeforeSignals(db);
-  return readOutages(db);
+  return readCurrentRepairSignals(readOutages(db));
+}
+
+/** Read each recorded optical item directly, without changing its recovery snapshot or link status. */
+export async function readCurrentRepairSignals(result: OutagesResult, now = Math.floor(Date.now() / 1000)): Promise<OutagesResult> {
+  const ids = [...new Set(result.recovered.flatMap((outage) => (outage.ports.length ? outage.ports.map((port) => port.rxItemId) : [outage.rxItemId ?? ""])).filter((id) => /^\d+$/.test(id)))];
+  type Item = { itemid: string; lastvalue: string; lastclock: string; state: string; status: string; hosts?: { host: string }[] };
+  const items = new Map<string, Item>();
+  try {
+    for (let offset = 0; offset < ids.length; offset += 200) {
+      const batch = await queryZabbix("item.get", {
+        output: ["itemid", "lastvalue", "lastclock", "state", "status"],
+        itemids: ids.slice(offset, offset + 200), selectHosts: ["host"],
+      }) as Item[];
+      for (const item of batch) items.set(item.itemid, item);
+    }
+  } catch { items.clear(); }
+  const current = (itemId: string, host: string, recoveredAt: number | null): OpticalPoint | null => {
+    const item = items.get(itemId);
+    const rx = Number(item?.lastvalue), clock = Number(item?.lastclock);
+    const valid = item && item.lastvalue !== "" && item.state === "0" && item.status === "0"
+      && item.hosts?.some((entry) => entry.host === host)
+      && Number.isFinite(rx) && rx !== 0 && Number.isFinite(clock) && clock > 0
+      && clock >= (recoveredAt ?? now) && clock <= now && now - clock <= 300;
+    return valid ? { rx, clock } : null;
+  };
+  return { ...result, recovered: result.recovered.map((outage) => ({ ...outage,
+    current: current(outage.rxItemId ?? "", outage.host, outage.recoveredAt),
+    ports: outage.ports.map((port) => ({ ...port, current: current(port.rxItemId, port.host, outage.recoveredAt) })),
+  })) };
 }

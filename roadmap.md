@@ -1,4 +1,6 @@
 # Tarefas
+- [x] Comparar máximo de Rx válido nas 48 horas anteriores à falha com último Rx atual por item; preservar a normalização, validar testes e conferir o cartão com dados de exemplo no navegador.
+- [ ] Conferir máximo × último atual nos reparos reais após atualizar a VM; Zabbix acessível apenas na rede do usuário.
 - [x] Adicionar seletor global de período ao Resumo Grafana; seis janelas testadas nas consultas e no navegador, preservando o período ao recarregar. Leituras reais dependem da VM.
 - [x] Comparar potência de entrada nas últimas 48 horas no Resumo Grafana, mostrando melhora/piora/igual por porta; regras testadas, dados reais dependem da VM.
 - [x] Limitar o mapa SW aos cinco últimos reparos e criar aba separada para os reparos dos switches; limite testado e navegação conferida no computador/celular.
