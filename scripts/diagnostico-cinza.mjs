@@ -40,3 +40,14 @@ for (const l of links) {
     console.log(`    valor=${i.lastvalue} | idade=${idade === null ? "nunca coletou" : idade + "s"} | intervalo=${i.delay} | habilitado=${i.status === "0"} | suportado=${i.state === "0"}${i.error ? " | erro=" + i.error : ""}`);
   }
 }
+
+// Equipamentos que existem hoje no Zabbix com o termo buscado, e os itens OSC de cada um (qualquer chave).
+const hosts = await rpc("host.get", { output: ["hostid", "host", "name", "status"], search: { host: busca, name: busca }, searchByAny: true });
+console.log(`\n##### EQUIPAMENTOS NO ZABBIX COM "${busca}": ${hosts.length}`);
+for (const h of hosts) {
+  const todos = await rpc("item.get", { output: ["itemid", "name", "key_", "lastvalue", "lastclock", "status", "state"], hostids: [h.hostid] });
+  const osc = todos.filter((i) => /osc/i.test(`${i.name} ${i.key_}`));
+  console.log(`\n### ${h.host} | nome visível=${h.name} | habilitado=${h.status === "0"} | itens=${todos.length} | itens OSC=${osc.length}`);
+  for (const i of osc) console.log(`  ${i.itemid} | ${i.name} | ${i.key_} | valor=${i.lastvalue} | idade=${Number(i.lastclock) > 0 ? now - Number(i.lastclock) + "s" : "nunca"} | habilitado=${i.status === "0"} | suportado=${i.state === "0"}`);
+  if (!osc.length) for (const i of todos.slice(0, 15)) console.log(`  (amostra) ${i.itemid} | ${i.name} | ${i.key_} | valor=${i.lastvalue}`);
+}
