@@ -1,5 +1,5 @@
 import { describe, expect, it, vi, afterEach } from "vitest";
-import { compareSignal48h, opticalReading, type OpticalItem } from "@/lib/grafana-summary";
+import { changedSignals, compareSignal48h, type SummaryRow, opticalReading, type OpticalItem } from "@/lib/grafana-summary";
 import { grafanaCatalog } from "@/lib/grafana-catalog";
 const item: OpticalItem = { itemid: "1", name: "Pin", hostid: "1", key_: "pin", units: "dBm", lastvalue: "-18.5", lastclock: "1000", status: "0", state: "0", value_type: "0" };
 describe("Resumo óptico Grafana", () => {
@@ -67,5 +67,17 @@ describe("Períodos selecionáveis do resumo", () => {
     const history = await readGrafanaHistory(row.id, minutes);
     expect(history.to - history.from).toBe(minutes * 60);
     expect(queryZabbix).toHaveBeenCalledWith("history.get", expect.objectContaining({ time_from: history.from, time_till: history.to, sortorder: "DESC" }));
+  });
+});
+
+describe("Sinais com alteração", () => {
+  const row = (id: string, state: SummaryRow["comparison"]["state"], delta: number | null): SummaryRow => ({
+    id, family: "Padtec", host: "h", item: id, title: "", itemid: "1", state: "reading", value: -20, clock: 1,
+    comparison: { state, delta, baseline: delta === null ? null : { clock: 0, value: -20 - delta } },
+  });
+  it("destaca quem piorou, da maior perda para a menor, e separa quem melhorou", () => {
+    const result = changedSignals([row("a", "worsened", -0.5), row("b", "unchanged", 0), row("c", "worsened", -3), row("d", "improved", 1), row("e", "unavailable", null), row("f", "improved", 2)]);
+    expect(result.worsened.map((r) => r.id)).toEqual(["c", "a"]);
+    expect(result.improved.map((r) => r.id)).toEqual(["f", "d"]);
   });
 });

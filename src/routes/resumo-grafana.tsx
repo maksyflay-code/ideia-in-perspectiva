@@ -1,11 +1,11 @@
 import { createFileRoute, Link, redirect, type ErrorComponentProps } from "@tanstack/react-router";
 import { useQuery, useSuspenseQuery } from "@tanstack/react-query";
-import { Activity, RefreshCw, Radio, Clock3 } from "lucide-react";
+import { Activity, RefreshCw, Radio, Clock3, TrendingDown, TrendingUp } from "lucide-react";
 import GrafanaHistoryChart from "@/components/GrafanaHistoryChart";
 import Brand from "@/components/Brand";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { grafanaPeriod, grafanaPeriods } from "@/lib/grafana-summary";
+import { changedSignals, grafanaPeriod, grafanaPeriods } from "@/lib/grafana-summary";
 import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from "@/components/ui/select";
 import { meQuery } from "@/lib/network.queries";
 import { grafanaSummaryQuery, grafanaHistoryQuery } from "@/lib/grafana.queries";
@@ -49,6 +49,7 @@ function SummaryPage() {
   const update = (values: Partial<typeof search>) => navigate({ search: (prev) => ({ ...prev, ...values }), replace: true });
   const q = (search.q ?? "").normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase();
   const rows = data.rows.filter((r) => (!search.family || r.family === search.family) && (!search.state || r.state === search.state) && `${r.item} ${r.host} ${r.title}`.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase().includes(q));
+  const changed = changedSignals(data.rows);
   const counts = { reading: 0, "no-light": 0, unavailable: 0 };
   for (const r of data.rows) counts[r.state]++;
   return <div className="min-h-screen bg-background text-foreground">
@@ -59,6 +60,17 @@ function SummaryPage() {
       {data.error ? <div role="alert" className="rounded-lg border border-destructive p-4 text-destructive">{data.error}</div> : <p className="flex items-center gap-2 text-xs text-muted-foreground"><Clock3 size={14} /> Consulta: {time(data.updatedAt)} · atualização a cada minuto</p>}
       <div className="grid gap-3 sm:grid-cols-3">{(["reading", "no-light", "unavailable"] as const).map((state) => <button key={state} onClick={() => { void update({ state: search.state === state ? "" : state }); }} aria-pressed={search.state === state} className={`rounded-xl border bg-card p-5 text-left ${search.state === state ? "ring-2 ring-ring" : ""}`}><span className="text-sm text-muted-foreground">{labels[state]}</span><p className={`mt-2 text-3xl font-bold ${colors[state]}`}>{data.error ? "—" : counts[state]}</p></button>)}</div>
       <div className="rounded-lg border bg-card p-4 text-xs leading-relaxed text-muted-foreground">“Sem luz” indica potência ≤ −40 dBm, não confirma rompimento: pode ser uma porta desligada. Dados antigos, zero, itens não suportados ou ausentes aparecem como indisponíveis. Comparação · {period.label}: primeira leitura válida disponível na janela versus leitura atual, sem média. Mais negativo é pior: −20 dBm é pior que −17 dBm. “Manteve igual” considera a precisão de 0,01 dBm. Sem duas leituras válidas, não há comparação. Nenhum limite de atenuação foi inventado. Sobral TM800G não consta nos painéis exportados.</div>
+      <section aria-label="Sinais com alteração" className="space-y-4 rounded-xl border bg-card p-5">
+        <div><h2 className="font-semibold">Sinais com alteração · {period.label}</h2><p className="mt-1 text-xs text-muted-foreground">Todas as portas que mudaram no período, da maior para a menor diferença. Clique para abrir o histórico.</p></div>
+        {!changed.worsened.length && !changed.improved.length && <p className="text-sm text-muted-foreground">Nenhuma porta mudou de sinal no período.</p>}
+        {([["worsened", "Pioraram", TrendingDown, "border-standby bg-standby/10 text-standby"], ["improved", "Melhoraram", TrendingUp, "border-border text-online"]] as const).map(([state, title, Icon, tone]) => changed[state].length > 0 && <div key={state}>
+          <h3 className={`mb-2 flex items-center gap-2 text-sm font-semibold ${state === "worsened" ? "text-standby" : "text-online"}`}><Icon size={16} /> {title} ({changed[state].length})</h3>
+          <ul className="grid gap-2 lg:grid-cols-2">{changed[state].map((r) => <li key={r.id}><button type="button" onClick={() => { void update({ port: r.id }); }} className={`w-full rounded-lg border p-3 text-left hover:bg-muted ${tone}`}>
+            <span className="flex items-start justify-between gap-3"><span className="min-w-0 text-foreground"><span className="block text-xs text-muted-foreground">{r.family} · {r.host}</span><span className="block break-words text-sm">{r.item}</span></span><span className="shrink-0 font-mono text-sm font-bold">{state === "worsened" ? "−" : "+"}{number(Math.abs(r.comparison.delta ?? 0))} dB</span></span>
+            <span className="mt-1 block font-mono text-xs text-muted-foreground">{r.comparison.baseline ? number(r.comparison.baseline.value) : "—"} → {r.value === null ? "—" : number(r.value)} dBm</span>
+          </button></li>)}</ul>
+        </div>)}
+      </section>
       <div className="flex flex-wrap gap-3"><Input className="sm:max-w-md" aria-label="Buscar equipamento ou porta" placeholder="Buscar cidade, equipamento ou porta…" value={search.q ?? ""} onChange={(e) => { void update({ q: e.target.value }); }} /><div className="flex gap-2" aria-label="Fabricante">{["", "Padtec", "ECI"].map((family) => <Button key={family} variant={(search.family ?? "") === family ? "default" : "outline"} onClick={() => { void update({ family }); }}>{family || "Todos"}</Button>)}</div>{search.state && <Button variant="ghost" onClick={() => { void update({ state: "" }); }}>Limpar filtro de leitura</Button>}</div>
       {selected && <section aria-label="Histórico da porta" className="rounded-xl border bg-card p-5"><div className="flex items-start justify-between gap-3"><div><h2 className="font-semibold">Histórico · {period.label}</h2><p className="mt-1 text-sm text-muted-foreground">{selected.item}</p><p className="text-xs text-muted-foreground">{selected.host} · potência de entrada em dBm · não é a comparação antes/depois de um reparo</p></div><Button variant="ghost" onClick={() => { void update({ port: "" }); }}>Fechar histórico</Button></div>
         {history.isFetching && <p className="py-8 text-muted-foreground">Consultando histórico…</p>}

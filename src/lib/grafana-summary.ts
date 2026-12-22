@@ -30,5 +30,11 @@ export function compareSignal48h(points: { clock: number; value: number }[], cur
   return { state: delta > 0 ? "improved" : delta < 0 ? "worsened" : "unchanged", delta, baseline };
 }
 export type SummaryRow = OpticalReading & { id: string; family: string; host: string; item: string; title: string; itemid: string | null; comparison: SignalComparison };
+/** Ports whose input power changed in the period: the largest loss first, then the largest gain. */
+export function changedSignals(rows: SummaryRow[]) {
+  const pick = (state: "worsened" | "improved") => rows.filter((r) => r.comparison?.state === state && r.comparison.delta !== null)
+    .sort((x, y) => Math.abs(y.comparison.delta ?? 0) - Math.abs(x.comparison.delta ?? 0));
+  return { worsened: pick("worsened"), improved: pick("improved") };
+}
 export type SummaryResult = { rows: SummaryRow[]; updatedAt: number; error: string };
 export type OpticalHistory = { points: { clock: number; value: number }[]; from: number; to: number; partial: boolean; error: string };
