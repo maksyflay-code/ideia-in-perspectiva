@@ -18,9 +18,17 @@ async function rpc(method, params) {
 }
 token = await rpc("user.login", { username: process.env.ZABBIX_USER, password: process.env.ZABBIX_PASSWORD });
 const now = Math.floor(Date.now() / 1000);
+const vistos = new Set();
 console.log(`Ligações encontradas: ${links.length} | agora=${new Date(now * 1000).toISOString()}`);
 for (const l of links) {
   console.log(`\n=== Ligação ${l.id}: ${l.a_name} <-> ${l.b_name} | tipo=${l.monitor_kind || "-"} | host=${l.zabbix_host || "-"} | itens=${l.zabbix_item || "-"}`);
+  for (const host of new Set([l.zabbix_host, l.a_name, l.b_name].filter(Boolean))) {
+    if (vistos.has(host)) continue;
+    vistos.add(host);
+    const atuais = await rpc("item.get", { output: ["itemid", "name", "key_", "lastvalue", "lastclock", "status", "state"], host, search: { key_: "ifOperStatus" } });
+    console.log(`  --- itens de estado atuais em ${host}: ${atuais.length}`);
+    for (const i of atuais.filter((x) => /osc/i.test(x.name))) console.log(`      ${i.itemid} | ${i.name} | ${i.key_} | valor=${i.lastvalue} | idade=${Number(i.lastclock) > 0 ? now - Number(i.lastclock) + "s" : "nunca"} | habilitado=${i.status === "0"} | suportado=${i.state === "0"}`);
+  }
   const ids = String(l.zabbix_item || "").split(/[,;\s]+/).filter((s) => /^\d+$/.test(s));
   if (!ids.length) { console.log("  SEM MONITORAMENTO CADASTRADO (cinza por não ter item)"); continue; }
   const items = await rpc("item.get", { output: ["itemid", "name", "key_", "lastvalue", "lastclock", "status", "state", "error", "delay"], itemids: ids, selectHosts: ["host", "status"] });
