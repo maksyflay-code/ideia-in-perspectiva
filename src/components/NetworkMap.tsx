@@ -117,6 +117,7 @@ export default function NetworkMap({
   zabbix,
   dwdmSites = [],
   focus,
+  onPickPop,
 }: {
   network: Network;
   channelId: number | null;
@@ -126,12 +127,16 @@ export default function NetworkMap({
   dwdmSites?: number[];
   /** Fly here when it changes (e.g. picked from the low-signal list). */
   focus?: { lng: number; lat: number; key: number } | null;
+  /** Reports the point IDs of a clicked marker (a merged marker carries several). */
+  onPickPop?: ((ids: number[]) => void) | undefined;
 }) {
   const el = useRef<HTMLDivElement>(null);
   const map = useRef<maplibregl.Map | null>(null);
   const [error, setError] = useState<string | null>(null);
   const latest = useRef({ network, channelId, zabbix, dwdmSites });
   latest.current = { network, channelId, zabbix, dwdmSites };
+  const latestPick = useRef(onPickPop);
+  latestPick.current = onPickPop;
   const latestFocus = useRef(focus);
   latestFocus.current = focus;
 
@@ -305,6 +310,7 @@ export default function NetworkMap({
         const f = e.features?.[0];
         if (!f) return;
         const ids = JSON.parse(String(f.properties?.["ids"] ?? "[]")) as number[];
+        latestPick.current?.(ids);
         const current = latest.current;
         const members = current.network.pops.filter((p) => ids.includes(p.id));
         const label: Record<string, string> = { ok: "Zabbix: sem alertas", warn: "Zabbix: alerta", down: "Zabbix: crítico", unknown: "Zabbix: host não encontrado" };

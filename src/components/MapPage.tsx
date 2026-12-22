@@ -10,6 +10,7 @@ import { dwdmSiteSwitches, filterNetwork, type MapKind } from "@/lib/map-layout"
 import { padtecAttenuation } from "@/lib/padtec-attenuation";
 import Brand from "@/components/Brand";
 import OutagesPanel from "@/components/OutagesPanel";
+import AttenuationFinder from "@/components/AttenuationFinder";
 import { Button } from "@/components/ui/button";
 
 const NetworkMap = lazy(() => import("@/components/NetworkMap"));
@@ -25,6 +26,10 @@ export default function MapPage({ kind }: { kind: MapKind }) {
   const zbx = kind === "sw" && zbxRaw?.enabled && att ? { ...zbxRaw, byLink: Object.fromEntries(net.links.map((l) => [String(l.id), combineStatus(zbxRaw.byLink?.[String(l.id)], att.byLink[String(l.id)])]).filter((e) => e[1])) } : zbxRaw;
   const low = kind === "sw" && att ? sortLowPorts(att.low).filter((x) => net.links.some((l) => l.id === x.linkId)) : [];
   const [focus, setFocus] = useState<{ lng: number; lat: number; key: number } | null>(null);
+  // Attenuation finder: while active, the next two clicked markers become origin and destination.
+  const [picking, setPicking] = useState(false);
+  const [picks, setPicks] = useState<number[][]>([]);
+  const pickPop = picking ? (ids: number[]) => setPicks((prev) => (prev.length === 1 ? [prev[0] ?? [], ids] : [ids])) : undefined;
   // Switches at a DWDM site get a highlight ring, so attenuation hunts start where the DWDM passes.
   const dwdmSites = kind === "sw" ? dwdmSiteSwitches(all.pops).map((p) => p.id) : [];
   const zc = { ok: 0, warn: 0, down: 0, unknown: 0 };
@@ -137,6 +142,9 @@ export default function MapPage({ kind }: { kind: MapKind }) {
               })}
             </section>
           )}
+          <AttenuationFinder network={net} picks={picks} active={picking} zabbixUrl={outages?.zabbixUrl}
+            onToggle={() => { setPicking((v) => !v); if (!picking) setPicks([]); }}
+            onFocus={(lng, lat) => setFocus({ lng, lat, key: Date.now() })} />
           <p className="mb-2 px-1 font-mono text-[11px] uppercase tracking-wider text-muted-foreground">Canais</p>
           <button
             onClick={() => setChannelId(null)}
@@ -183,7 +191,7 @@ export default function MapPage({ kind }: { kind: MapKind }) {
         )}
         <ClientOnly fallback={<div className="h-full w-full bg-muted" />}>
           <Suspense fallback={<div className="h-full w-full bg-muted" />}>
-            <NetworkMap key={kind} kind={kind} network={net} channelId={channelId} zabbix={zbx} dwdmSites={dwdmSites} focus={focus} />
+            <NetworkMap key={kind} kind={kind} network={net} channelId={channelId} zabbix={zbx} dwdmSites={dwdmSites} focus={focus} onPickPop={pickPop} />
           </Suspense>
         </ClientOnly>
       </main>

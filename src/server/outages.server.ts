@@ -294,7 +294,11 @@ const BEFORE_WINDOW_SECONDS = 48 * 60 * 60;
 
 /** Maximum valid Rx within 48 hours before the failure; never use failed/no-light readings. */
 async function lastHealthyBefore(rxItemId: string, historyType: number, threshold: number, startedAt: number) {
-  const from = Math.max(0, startedAt - BEFORE_WINDOW_SECONDS);
+  return maximumRxBetween(rxItemId, historyType, threshold, Math.max(0, startedAt - BEFORE_WINDOW_SECONDS), startedAt);
+}
+
+/** Highest valid Rx of one item between two instants, read from its own Zabbix history. */
+export async function maximumRxBetween(rxItemId: string, historyType: number, threshold: number, from: number, startedAt: number) {
   const history = await queryZabbix("history.get", {
     output: "extend",
     history: historyType,
