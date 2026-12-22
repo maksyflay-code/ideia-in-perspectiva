@@ -134,6 +134,9 @@ function fillRecoveredSamples(db: Db, linkId: number, samples: RepairOpticalSamp
   savePortSamples(db, latest.id, recentSamples, true);
 }
 
+/** Message of events that the former rule opened by Rx level while the port was up. */
+const LOW_SIGNAL_MESSAGE = "Sinal abaixo do limite";
+
 /**
  * Only a confirmed down opens an outage and only a confirmed up closes it.
  * Unknown/degraded states never fabricate a recovery. The link ID, not its endpoint pair, identifies the cable.
@@ -147,13 +150,21 @@ export function syncOutages(
 ) {
   db.exec("BEGIN IMMEDIATE");
   try {
-    const openRows = db.prepare("SELECT id,link_id FROM outages WHERE recovered_at IS NULL").all() as { id: number; link_id: number }[];
+    const openRows = db.prepare("SELECT id,link_id,message FROM outages WHERE recovered_at IS NULL").all() as { id: number; link_id: number; message: string }[];
     const open = new Map(openRows.map((row) => [row.link_id, row.id]));
+    const byLevel = new Set(openRows.filter((row) => row.message.startsWith(LOW_SIGNAL_MESSAGE)).map((row) => row.id));
     for (const link of links) {
       const status = statuses[String(link.id)];
       const linkSamples = samples[String(link.id)] ?? [];
       const sample = linkSamples[0];
-      const openId = open.get(link.id);
+      let openId = open.get(link.id);
+      // Opened by Rx level under the former rule: with the port up it never was an outage, so it is not a repair either.
+      if (openId && byLevel.has(openId) && (status?.state === "up" || status?.state === "degraded")) {
+        db.prepare("DELETE FROM outage_ports WHERE outage_id=?").run(openId);
+        db.prepare("DELETE FROM outages WHERE id=?").run(openId);
+        open.delete(link.id);
+        openId = undefined;
+      }
       if (status?.state === "down") {
         let outageId = openId;
         if (openId) {

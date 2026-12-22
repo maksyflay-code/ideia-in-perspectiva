@@ -205,6 +205,25 @@ describe("Rompimentos e validação do reparo", () => {
     db.close();
   });
 
+  it("remove o registro aberto só por sinal baixo quando a porta está up, sem virar reparo", async () => {
+    const db = await database();
+    const low = "Sinal abaixo do limite · Rx -26.8 dBm · limite -26.0 dBm";
+    syncOutages(db as Db, [link], { "50": { state: "down", message: low } }, { "50": [sample] }, 1000);
+    syncOutages(db as Db, [link], { "50": { state: "unknown", message: "Sem leitura" } }, {}, 1050);
+    expect(readOutages(db as Db).active).toHaveLength(1);
+    syncOutages(db as Db, [link], { "50": { state: "degraded", message: low } }, { "50": [sample] }, 1100);
+    const result = readOutages(db as Db);
+    expect(result.active).toHaveLength(0);
+    expect(result.recovered).toHaveLength(0);
+  });
+
+  it("porta caída continua em rompimentos mesmo com sinal atenuado depois", async () => {
+    const db = await database();
+    syncOutages(db as Db, [link], { "50": down }, { "50": [sample] }, 1000);
+    syncOutages(db as Db, [link], { "50": { state: "degraded", message: "Sinal abaixo do limite · Rx -26.8 dBm · limite -26.0 dBm" } }, { "50": [sample] }, 1100);
+    expect(readOutages(db as Db).active).toHaveLength(1);
+  });
+
   it("mantém cabos paralelos separados pelo ID da ligação", async () => {
     const db = await database();
     const second = { ...link, id: 51 };
