@@ -17,19 +17,22 @@ export default function OutagesPanel({
   onFocus,
   recoveredLimit,
   repairsOnly = false,
+  repairByLink,
 }: {
   data: OutagesResult | undefined;
   network: Network;
   onFocus: (lng: number, lat: number) => void;
   recoveredLimit?: number;
   repairsOnly?: boolean;
+  repairByLink?: Record<string, string>;
 }) {
   const entries = (list: Outage[]) => list.flatMap((outage) => {
     const link = network.links.find((item) => item.id === outage.linkId);
     if (!link) return [];
     const from = network.pops.find((pop) => pop.id === link.from_pop);
     const to = network.pops.find((pop) => pop.id === link.to_pop);
-    return from && to ? [{ outage, from, to }] : [];
+    const repairNote = [link.notes?.trim(), repairByLink?.[String(link.id)]?.trim()].filter(Boolean).join(" · ");
+    return from && to ? [{ outage, from, to, repairNote }] : [];
   });
   const active = entries(data?.active ?? []);
   const recovered = entries(data?.recovered ?? []).sort((a, b) => (b.outage.recoveredAt ?? 0) - (a.outage.recoveredAt ?? 0)).slice(0, recoveredLimit);
@@ -45,7 +48,7 @@ export default function OutagesPanel({
       {data && !data.error && !active.length && (
         <p className="px-1 text-xs text-muted-foreground">Nenhum trecho rompido no momento.</p>
       )}
-      {active.map(({ outage, from, to }) => (
+      {active.map(({ outage, from, to, repairNote }) => (
         <button
           key={outage.id}
           onClick={() => onFocus((from.lng + to.lng) / 2, (from.lat + to.lat) / 2)}
@@ -57,6 +60,7 @@ export default function OutagesPanel({
           </span>
           <span className="block text-destructive">{outage.startExact ? "Desde" : "Detectado pelo mapa em"} {when(outage.startedAt)}</span>
           <span className="block text-muted-foreground">{outage.message}</span>
+          {repairNote && <span className="mt-1 block break-words font-medium text-foreground">{repairNote}</span>}
         </button>
       ))}
       </>}
