@@ -21,14 +21,17 @@ export type EciRelinkRow = {
 const STANDARD_KEY = /net\.if\.status\[|ifOperStatus|mgmtOsc\.operStatus/i;
 const STATUS_NAME = /estado operacional|oper(ation|ational)?[ _.-]?status/i;
 
-/** Site labels the Zabbix item names use for the far end of each OSC port. */
-const SITE_ALIAS: Record<string, string> = { vzn: "varzeanova", tapira: "tapiramuta" };
-/** Far-end label of names like "OSC: osc100-u1/0 - SERRINHA - Estado operacional"; empty when the name has none. */
-function destination(name: string) {
-  const m = /u\d+\/\d+\s+-\s+(.+?)\s+-\s+[^-]+$/.exec(name);
-  const site = (m?.[1] ?? "").toLowerCase().replace(/[^a-z0-9]/g, "");
+/** Site labels used by Zabbix item names and dashboard titles, reduced to the suffix of the ECI host name. */
+const SITE_ALIAS: Record<string, string> = { vzn: "varzeanova", tapira: "tapiramuta", capimgrosso: "cg", feiradesantana: "fsa" };
+export function eciSite(label: string) {
+  const site = label.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase().replace(/[^a-z0-9]/g, "");
   return SITE_ALIAS[site] ?? site;
 }
+/** Far-end site of names like "OSC: osc100-u1/0 - SERRINHA - Estado operacional"; empty when the name has none. */
+export function eciItemDestination(name: string) {
+  return eciSite(/u\d+\/\d+\s+-\s+(.+?)\s+-\s+[^-]+$/.exec(name)?.[1] ?? "");
+}
+const destination = eciItemDestination;
 function meanings(item: EciLiveItem) {
   const mappings = item.valuemap && !Array.isArray(item.valuemap) ? item.valuemap.mappings ?? [] : [];
   return mappings.map((m) => `${m.value} = ${m.newvalue}`).join(", ");

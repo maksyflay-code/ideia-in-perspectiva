@@ -59,3 +59,4 @@ use the editor.
 - Outages persist by link ID in SQLite: only confirmed down opens and up recovers; unknown never closes. Before/after Rx per port from its own Zabbix history. Use paired Zabbix event clocks, map detection labelled as fallback; never mix cables, ports or pre-recovery samples.
 - LAG links keep status from the LAG port; admin-confirmed physical member Rx items (links.rx_items, proposed by name in lag-members.ts, re-validated live on the same host) feed optical readings/attenuation. Why: a LAG has no Rx and names alone don't prove membership.
 - Limit 0 = not reported. Padtec repairs read Pin of the same Loss card/Line or SPVL card/SFP (0 and -40 = no reading); ECI: Rx of same port; OLP: saved input; sw: plus far-end Rx (far-port.ts, else null). Status unchanged.
+- New ECI template (`dwdmECI.osc.*`): match by far-end site in the item name, state only via its value map, Rx from same-unit `rxPower`; ports moved.

@@ -25,7 +25,7 @@ for (const l of links) {
   for (const host of new Set([l.zabbix_host, l.a_name, l.b_name].filter(Boolean))) {
     if (vistos.has(host)) continue;
     vistos.add(host);
-    const atuais = await rpc("item.get", { output: ["itemid", "name", "key_", "lastvalue", "lastclock", "status", "state"], host, search: { key_: "ifOperStatus" } });
+    const atuais = await rpc("item.get", { output: ["itemid", "name", "key_", "lastvalue", "lastclock", "status", "state"], host, search: { key_: ["ifOperStatus", "dwdmECI.osc.operStatus"] }, searchByAny: true });
     console.log(`  --- itens de estado atuais em ${host}: ${atuais.length}`);
     for (const i of atuais.filter((x) => /osc/i.test(x.name))) console.log(`      ${i.itemid} | ${i.name} | ${i.key_} | valor=${i.lastvalue} | idade=${Number(i.lastclock) > 0 ? now - Number(i.lastclock) + "s" : "nunca"} | habilitado=${i.status === "0"} | suportado=${i.state === "0"}`);
   }

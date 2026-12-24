@@ -81,3 +81,26 @@ describe("Sinais com alteração", () => {
     expect(result.improved.map((r) => r.id)).toEqual(["f", "d"]);
   });
 });
+
+describe("ECI no modelo novo do Zabbix", () => {
+  it("lê o Rx pelo destino escrito no item e não inventa trecho sem porta correspondente", async () => {
+    const { queryZabbix } = await import("@/server/zabbix.server");
+    const now = Math.floor(Date.now() / 1000);
+    const rx = (itemid: string, hostid: string, unit: string, to: string, value: string): OpticalItem => ({
+      ...item, itemid, hostid, name: `OSC: osc100-u${unit}/0 - ${to} - Rx power`, key_: `dwdmECI.osc.rxPower[u${unit},0]`, lastvalue: value, lastclock: String(now),
+    });
+    const reference = { ...rx("9", "1", "2", "CG", "-25"), name: "OSC: osc100-u2/0 - CG - Rx power de referência", key_: "dwdmECI.osc.rxPowerReference[u2,0]" };
+    vi.mocked(queryZabbix).mockImplementation(async (method, params) => {
+      if (method === "host.get") return [{ hostid: "1", host: "eci-valente" }, { hostid: "2", host: "eci-fsa" }];
+      if (method !== "item.get") return [];
+      return "search" in (params as object) ? [rx("11", "1", "1", "SERRINHA", "-18.1"), rx("12", "1", "2", "CG", "-20.3"), reference, rx("21", "2", "0", "RIACHAO", "-21.5")] : [];
+    });
+    const { readGrafanaSummary } = await import("@/server/grafana-summary.server");
+    const rows = (await readGrafanaSummary()).rows;
+    const by = (title: string) => rows.find((r) => r.title.trim() === title);
+    expect(by("ECI: VALENTE > CAPIM GROSSO")).toMatchObject({ itemid: "12", value: -20.3, item: "OSC: osc100-u2/0 - CG - Rx power" });
+    expect(by("ECI: VALENTE > SERRINHA")).toMatchObject({ itemid: "11", value: -18.1 });
+    expect(by("ECI: FEIRA DE SANTANA > RIACHÃO")).toMatchObject({ itemid: "21", value: -21.5 });
+    expect(by("ECI: FEIRA DE SANTANA > SERRINHA")).toMatchObject({ itemid: null, state: "unavailable" });
+  });
+});
