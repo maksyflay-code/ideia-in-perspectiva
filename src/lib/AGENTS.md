@@ -1,0 +1,1 @@
+- New ECI template (`dwdmECI.osc.*`): match by far-end site in the item name, state only via its value map, Rx from same-unit `rxPower`; ports moved. Why: the template change renumbered ports and its values are not the SNMP 1/2 pair.
