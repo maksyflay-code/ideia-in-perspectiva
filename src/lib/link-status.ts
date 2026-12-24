@@ -4,7 +4,20 @@ export type LinkStatus = { state: "up" | "down" | "unknown" | "degraded"; messag
 export type InterfaceItem = {
   itemid: string; key_: string; lastvalue: string; lastclock: string;
   status: string; state: string; hosts: { host: string }[];
+  valuemap?: ValueMap;
 };
+export type ValueMap = { mappings?: { value: string; newvalue: string }[] } | unknown[];
+
+/** Newer ECI template: its OSC state values are only trusted through the Zabbix value map of the item. */
+export const ECI_OSC_STATE_KEY = /^dwdmECI\.osc\.operStatus\[/i;
+const DOWN_TEXT = /\b(down|inativ[oa]|ca[ií]d[oa]|falha|desligad[oa]|offline|inoperante|n[aã]o operacional)\b/i;
+const UP_TEXT = /\b(up|ativ[oa]|normal|ok|operacional|ligad[oa]|online)\b/i;
+/** What the Zabbix value map says a value means; null when it says nothing conclusive. */
+export function mappedPortState(valuemap: ValueMap | undefined, value: string): "up" | "down" | null {
+  const mappings = valuemap && !Array.isArray(valuemap) ? valuemap.mappings ?? [] : [];
+  const text = mappings.find((m) => m.value === value)?.newvalue ?? "";
+  return DOWN_TEXT.test(text) ? "down" : UP_TEXT.test(text) ? "up" : null;
+}
 
 /** Keys accepted as a port's operational state (1 up, 2 down), including the OSC state of the newer ECI template. */
 export const OPER_STATUS_KEY = /net\.if\.status\[|ifOperStatus|mgmtOsc\.operStatus|^dwdmECI\.osc\.\w*oper\w*\[/i;
@@ -17,6 +30,12 @@ export function interfaceStatus(item: InterfaceItem | undefined, host: string, n
     return { state: "unknown", message: "Selecione um item de estado operacional da porta (ifOperStatus)" };
   if (item.status !== "0" || item.state !== "0" || Number(item.lastclock) <= 0 || now / 1000 - Number(item.lastclock) > 300)
     return { state: "unknown", message: "Porta sem leitura válida nos últimos 5 minutos" };
+  if (ECI_OSC_STATE_KEY.test(item.key_)) {
+    const mapped = mappedPortState(item.valuemap, item.lastvalue);
+    if (mapped === "up") return { state: "up", message: "Porta ativa" };
+    if (mapped === "down") return { state: "down", message: "Porta caída" };
+    return { state: "unknown", message: "Estado da porta inconclusivo" };
+  }
   if (item.lastvalue === "1") return { state: "up", message: "Porta ativa" };
   if (item.lastvalue === "2") return { state: "down", message: "Porta caída" };
   return { state: "unknown", message: "Estado da porta inconclusivo" };

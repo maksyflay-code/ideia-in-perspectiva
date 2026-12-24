@@ -1,10 +1,10 @@
 import { ECI_OSC_SEGMENTS, IRECE_OSC_SEGMENT } from "./eci-monitoring";
-import { OPER_STATUS_KEY } from "./link-status";
+import { ECI_OSC_STATE_KEY, OPER_STATUS_KEY, mappedPortState, type ValueMap } from "./link-status";
 
 export type EciLiveItem = {
   itemid: string; name: string; key_: string; lastvalue: string;
   hosts: { host: string }[];
-  valuemap?: { mappings?: { value: string; newvalue: string }[] } | unknown[];
+  valuemap?: ValueMap;
 };
 type RelinkPop = { id: number; name: string };
 type RelinkLink = { id: number; from_pop: number; to_pop: number; zabbix_host: string; zabbix_item: string; monitor_kind?: string };
@@ -21,12 +21,27 @@ export type EciRelinkRow = {
 const STANDARD_KEY = /net\.if\.status\[|ifOperStatus|mgmtOsc\.operStatus/i;
 const STATUS_NAME = /estado operacional|oper(ation|ational)?[ _.-]?status/i;
 
-/** Without a standard key, only the Zabbix value map can prove that 1 means up and 2 means down. */
+/** Site labels the Zabbix item names use for the far end of each OSC port. */
+const SITE_ALIAS: Record<string, string> = { vzn: "varzeanova", tapira: "tapiramuta" };
+/** Far-end label of names like "OSC: osc100-u1/0 - SERRINHA - Estado operacional"; empty when the name has none. */
+function destination(name: string) {
+  const m = /u\d+\/\d+\s+-\s+(.+?)\s+-\s+[^-]+$/.exec(name);
+  const site = (m?.[1] ?? "").toLowerCase().replace(/[^a-z0-9]/g, "");
+  return SITE_ALIAS[site] ?? site;
+}
+function meanings(item: EciLiveItem) {
+  const mappings = item.valuemap && !Array.isArray(item.valuemap) ? item.valuemap.mappings ?? [] : [];
+  return mappings.map((m) => `${m.value} = ${m.newvalue}`).join(", ");
+}
+
+/** Standard keys are 1 up / 2 down; any other key needs the Zabbix value map to name an up and a down value. */
 function confirmsPolarity(item: EciLiveItem) {
   if (STANDARD_KEY.test(item.key_)) return true;
   const mappings = item.valuemap && !Array.isArray(item.valuemap) ? item.valuemap.mappings ?? [] : [];
-  const text = (v: string) => mappings.find((m) => m.value === v)?.newvalue ?? "";
-  return /\b(up|ativ[oa]|normal|ok)\b/i.test(text("1")) && /\b(down|inativ[oa]|ca[ií]d[oa]|falha)\b/i.test(text("2"));
+  const states = mappings.map((m) => mappedPortState(item.valuemap, m.value));
+  if (!ECI_OSC_STATE_KEY.test(item.key_))
+    return mappedPortState(item.valuemap, "1") === "up" && mappedPortState(item.valuemap, "2") === "down";
+  return mappedPortState(item.valuemap, "1") === "up" && states.includes("down");
 }
 
 /**
@@ -55,14 +70,23 @@ export function planEciRelink(pops: RelinkPop[], links: RelinkLink[], items: Eci
     const unit = /u(\d+)\/(\d+)$/.exec(segment.port);
     if (!unit) return blocked("Porta OSC sem unidade conhecida", { linkId });
     const inName = new RegExp(`(?:u|-)${unit[1]}/${unit[2]}(?!\\d)`), inKey = `[u${unit[1]},${unit[2]}]`;
-    const candidates = osc.filter((i) => (inName.test(i.name) || i.key_.includes(inKey)) && (STATUS_NAME.test(i.name) || /oper/i.test(i.key_)));
+    // The far end written in the item name is the newest evidence of where the port goes; the unit only decides when the name has none.
+    const site = segment.to.replace(/^eci-/, "");
+    const candidates = osc.filter((i) => (STATUS_NAME.test(i.name) || /oper/i.test(i.key_)) &&
+      (destination(i.name) ? destination(i.name) === site : inName.test(i.name) || i.key_.includes(inKey)));
     const seen = osc.map((i) => `${i.name} (${i.key_})`).slice(0, 12);
     const found = candidates[0];
     if (candidates.length !== 1 || !found)
-      return blocked(candidates.length ? `Mais de um item de estado para a porta ${segment.port}` : `Nenhum item de estado da porta ${segment.port} neste equipamento`, { linkId, seen });
+      return blocked(candidates.length ? `Mais de um item de estado para ${segment.to}` : `Nenhuma porta OSC deste equipamento aponta para ${segment.to}`, { linkId, seen });
     const item = { itemid: found.itemid, name: found.name, key: found.key_, value: found.lastvalue };
     if (!OPER_STATUS_KEY.test(found.key_)) return blocked("Formato do item ainda não reconhecido pelo mapa", { linkId, item });
-    if (!confirmsPolarity(found)) return blocked("O Zabbix não informa que 1 = ativa e 2 = caída neste item", { linkId, item });
-    return { ...base, linkId, state: "ready", reason: "Item encontrado na mesma porta OSC", item };
+    if (!confirmsPolarity(found))
+      return blocked(`O Zabbix não informa qual valor é porta ativa e qual é caída neste item (significados: ${meanings(found) || "nenhum"})`, { linkId, item });
+    const newPort = /u\d+\/\d+/.exec(found.name)?.[0] ?? "";
+    const moved = newPort && !segment.port.endsWith(newPort);
+    return {
+      ...base, linkId, state: "ready", item,
+      reason: moved ? `Destino ${segment.to} agora está na porta ${newPort} (antes ${segment.port})` : "Item encontrado na mesma porta OSC",
+    };
   });
 }

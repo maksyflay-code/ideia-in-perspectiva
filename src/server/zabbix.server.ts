@@ -122,7 +122,7 @@ export async function getStatus(names: string[], links: Link[] = []): Promise<Za
         const items = (await call(c, "item.get", {
           output: ["itemid", "key_", "lastvalue", "lastclock", "status", "state"],
           itemids: [...new Set(monitored.flatMap((l) => l.monitor_kind === "olp_power" ? olpItemIds(l.zabbix_item) ?? [] : l.monitor_kind === "interface_group" ? interfaceGroupIds(l.zabbix_item) ?? [] : l.monitor_kind === "padtec_spvl" ? l.zabbix_item.split(",").map((x) => x.trim()).filter(Boolean) : [l.zabbix_item.trim()]))],
-          selectHosts: ["host"],
+          selectHosts: ["host"], selectValueMap: "extend",
         })) as InterfaceItem[];
         const byId = new Map(items.map((i) => [i.itemid, i]));
         for (const l of monitored) {
@@ -375,7 +375,7 @@ export async function getDwdmRx(links: Link[]) {
   const byId = new Map(saved.map((i) => [i.itemid, i]));
   const eciHosts = [...new Set(saved.filter((i) => eciRxKey(i.key_)).map((i) => i.hostid))];
   const rx = eciHosts.length
-    ? ((await call(c, "item.get", { output, hostids: eciHosts, search: { key_: "apolloTrRxPower" }, filter: { status: 0 } })) as Item[])
+    ? ((await call(c, "item.get", { output, hostids: eciHosts, search: { key_: ["apolloTrRxPower", "dwdmECI.osc.rxPower"] }, searchByAny: true, filter: { status: 0 } })) as Item[])
     : [];
   const sample = (i: Item, host: string, threshold: number): Sample | undefined => {
     const value = Number(i.lastvalue), clock = Number(i.lastclock), historyType = Number(i.value_type);

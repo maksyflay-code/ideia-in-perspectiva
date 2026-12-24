@@ -22,6 +22,8 @@ export function padtecSpvlPinKey(alarmKey: string) {
 
 /** Rx-power key of the same ECI port as its OSC/ODU operational-status item; empty for any other key. */
 export function eciRxKey(statusKey: string) {
+  const osc = /^dwdmECI\.osc\.operStatus(\[u\d+,\d+\])$/.exec(statusKey);
+  if (osc) return `dwdmECI.osc.rxPower${osc[1]}`;
   const m = /^(odu\.)?ifOperStatus(\.\[\d+\])$/.exec(statusKey);
   return m ? `${m[1] ?? ""}apolloTrRxPower${m[2]}` : "";
 }
