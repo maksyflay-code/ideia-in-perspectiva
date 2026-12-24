@@ -124,7 +124,7 @@ async function open(): Promise<Db> {
   return db;
 }
 
-/** Applies confirmed repair responsibility notes only when a link still has blank notes. */
+/** Applies confirmed repair notes while preserving existing observations. */
 export function applyDefaultLinkNotes(db: Db) {
   db.exec(`
     UPDATE links SET notes = 'Reparo LEAR'
@@ -132,6 +132,20 @@ export function applyDefaultLinkNotes(db: Db) {
       AND ((from_pop IN (SELECT id FROM pops WHERE name = 'padtec-euclides') AND to_pop IN (SELECT id FROM pops WHERE name = 'padtec-bendego'))
         OR (from_pop IN (SELECT id FROM pops WHERE name = 'padtec-bendego') AND to_pop IN (SELECT id FROM pops WHERE name = 'padtec-euclides')))
   `);
+  const voanetPairs = [
+    ["padtec-telxius", "padtec-candeias"],
+    ["padtec-telxius", "padtec-fsa"],
+    ["dci-datacom-telxius", "dci-datacom-fsa"],
+    ["sw-telxius1", "sw-fsa1"],
+  ];
+  const addVoanet = db.prepare(`
+    UPDATE links SET notes = CASE WHEN TRIM(notes) = '' THEN 'Reparo Voanet'
+      ELSE notes || ' · Reparo Voanet' END
+    WHERE INSTR(LOWER(notes), 'reparo voanet') = 0
+      AND ((from_pop IN (SELECT id FROM pops WHERE name = ?) AND to_pop IN (SELECT id FROM pops WHERE name = ?))
+        OR (from_pop IN (SELECT id FROM pops WHERE name = ?) AND to_pop IN (SELECT id FROM pops WHERE name = ?)))
+  `);
+  for (const [a, b] of voanetPairs) addVoanet.run(a, b, b, a);
 }
 
 // Demo data (fictional) so the map is not empty on first run. Disable with SEED_DEMO=0.
