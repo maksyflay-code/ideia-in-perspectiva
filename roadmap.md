@@ -1,4 +1,6 @@
 # Tarefas
+- [x] Acrescentar aviso separado dos OSC1 confirmados de FSA ↔ Serrinha; 35 testes passaram e ausência/queda/retorno conferidos no navegador com dados simulados, sem alterar Line ou Rompimentos.
+- [ ] Conferir aviso OSC real após atualizar a VM; Zabbix disponível somente na rede do usuário.
 - [x] Comparar máximo de Rx válido nas 48 horas anteriores à falha com último Rx atual por item; preservar a normalização, validar testes e conferir o cartão com dados de exemplo no navegador.
 - [ ] Conferir máximo × último atual nos reparos reais após atualizar a VM; Zabbix acessível apenas na rede do usuário.
 - [x] Adicionar seletor global de período ao Resumo Grafana; seis janelas testadas nas consultas e no navegador, preservando o período ao recarregar. Leituras reais dependem da VM.

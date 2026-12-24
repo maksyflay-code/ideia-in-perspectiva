@@ -180,11 +180,14 @@ export const getZabbixStatus = createServerFn({ method: "GET" }).handler(async (
   const status = await z.getStatus(names, links);
   const { parksStatus } = await import("./parks-status");
   const repairByLink: Record<string, string> = {};
+  let oscWarnings: import("./osc-warning").OscWarning[] = [];
   if (status.enabled && !status.error) {
+    const pops = d.prepare("SELECT id, name FROM pops").all() as { id: number; name: string }[];
+    const { readOscWarnings } = await import("@/server/osc-warning.server");
+    oscWarnings = await readOscWarnings(links, pops);
     // Display-only: names who repairs Santa Luzia × Paulo Afonso; a failure here never changes any state.
     try {
       const r = await import("./santaluzia-repair");
-      const pops = d.prepare("SELECT id, name FROM pops").all() as { id: number; name: string }[];
       const targets = links.filter((l) => r.isSantaLuziaPafLink(l, pops));
       if (targets.length) {
         const items = (await z.queryZabbix("item.get", { output: ["itemid", "key_", "lastvalue", "lastclock", "status", "state"], itemids: r.SANTA_LUZIA_REPAIR_ITEMS, selectHosts: ["host"] })) as import("./link-status").InterfaceItem[];
@@ -193,7 +196,7 @@ export const getZabbixStatus = createServerFn({ method: "GET" }).handler(async (
       }
     } catch { /* optional */ }
   }
-  return { ...status, byName: parksStatus(status.byName, names), repairByLink };
+  return { ...status, byName: parksStatus(status.byName, names), repairByLink, oscWarnings };
 });
 
 /** Optical Rx of switch-to-switch ports; attenuation colors and the low-signal list on the switch map. */

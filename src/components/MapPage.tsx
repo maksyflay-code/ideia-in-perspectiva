@@ -10,6 +10,7 @@ import { dwdmSiteSwitches, filterNetwork, type MapKind } from "@/lib/map-layout"
 import { padtecAttenuation } from "@/lib/padtec-attenuation";
 import Brand from "@/components/Brand";
 import OutagesPanel from "@/components/OutagesPanel";
+import OscWarningsPanel from "@/components/OscWarningsPanel";
 import AttenuationFinder from "@/components/AttenuationFinder";
 import { Button } from "@/components/ui/button";
 
@@ -87,6 +88,7 @@ export default function MapPage({ kind }: { kind: MapKind }) {
         )}
         <div className="flex-1 overflow-auto p-3">
           <OutagesPanel data={outages} network={net} {...(zbx?.repairByLink ? { repairByLink: zbx.repairByLink } : {})} {...(kind === "sw" ? { recoveredLimit: 5 } : {})} onFocus={(lng, lat) => setFocus({ lng, lat, key: Date.now() })} />
+          {kind === "dwdm" && zbx?.enabled && !zbx.error && <OscWarningsPanel warnings={zbx.oscWarnings} network={net} onFocus={(lng, lat) => setFocus({ lng, lat, key: Date.now() })} />}
           {kind === "sw" && <div aria-label="Rota DWDM" className="mb-3 flex flex-wrap gap-3 border-b pb-3 text-xs text-muted-foreground">
             <span className="flex items-center gap-2"><span className="inline-block h-3 w-3 rounded-full border-[3px] border-dwdm-route bg-online" /> Switch por onde passa o DWDM ({dwdmSites.length})</span>
             <span className="flex items-center gap-1"><span className="h-1 w-5 bg-attenuated" /> Sinal atenuado (abaixo ou até {ATTENUATION_MARGIN_DB} dB do limite)</span>
