@@ -1,5 +1,5 @@
 # Tarefas
-- [ ] Corrigir a indicação para Tely somente nos monitores via Vivo dos cartões Telxius–Feira e Vtal–Feira; validar cabos paralelos e apresentação.
+- [x] Corrigir a indicação para Tely somente nos monitores via Vivo dos cartões Telxius–Feira e Vtal–Feira; 333 testes passaram e cartões conferidos no navegador com dados simulados, preservando cabos Voanet paralelos e estados.
 - [ ] Conferir a identificação do monitor via Vivo no cadastro real da VM após atualização; depende da coleta do usuário.
 - [x] Acrescentar aviso separado dos OSC1 confirmados de FSA ↔ Serrinha; 35 testes passaram e ausência/queda/retorno conferidos no navegador com dados simulados, sem alterar Line ou Rompimentos.
 - [ ] Conferir aviso OSC real após atualizar a VM; Zabbix disponível somente na rede do usuário.
