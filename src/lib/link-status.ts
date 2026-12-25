@@ -10,6 +10,8 @@ export type ValueMap = { mappings?: { value: string; newvalue: string }[] } | un
 
 /** Newer ECI template: its OSC state values are only trusted through the Zabbix value map of the item. */
 export const ECI_OSC_STATE_KEY = /^dwdmECI\.osc\.operStatus\[/i;
+/** Newer DCI Datacom template (dwdmDMOS): value map first, then the usual 1 up / 2 down. */
+export const DMOS_OSC_STATE_KEY = /^dwdmDMOS\.osc\.\w*oper\w*\[/i;
 const DOWN_TEXT = /\b(down|inativ[oa]|ca[ií]d[oa]|falha|desligad[oa]|offline|inoperante|n[aã]o operacional)\b/i;
 const UP_TEXT = /\b(up|ativ[oa]|normal|ok|operacional|ligad[oa]|online)\b/i;
 /** What the Zabbix value map says a value means; null when it says nothing conclusive. */
@@ -20,7 +22,7 @@ export function mappedPortState(valuemap: ValueMap | undefined, value: string): 
 }
 
 /** Keys accepted as a port's operational state (1 up, 2 down), including the OSC state of the newer ECI template. */
-export const OPER_STATUS_KEY = /net\.if\.status\[|ifOperStatus|mgmtOsc\.operStatus|^dwdmECI\.osc\.\w*oper\w*\[/i;
+export const OPER_STATUS_KEY = /net\.if\.status\[|ifOperStatus|mgmtOsc\.operStatus|^dwdmECI\.osc\.\w*oper\w*\[|^dwdmDMOS\.osc\.\w*oper\w*\[/i;
 
 /** Only operational-interface status can establish a link failure; host alarms cannot. */
 export function interfaceStatus(item: InterfaceItem | undefined, host: string, now = Date.now()): LinkStatus {
@@ -34,6 +36,14 @@ export function interfaceStatus(item: InterfaceItem | undefined, host: string, n
     const mapped = mappedPortState(item.valuemap, item.lastvalue);
     if (mapped === "up") return { state: "up", message: "Porta ativa" };
     if (mapped === "down") return { state: "down", message: "Porta caída" };
+    return { state: "unknown", message: "Estado da porta inconclusivo" };
+  }
+  if (DMOS_OSC_STATE_KEY.test(item.key_)) {
+    const mapped = mappedPortState(item.valuemap, item.lastvalue);
+    if (mapped === "up") return { state: "up", message: "Porta ativa" };
+    if (mapped === "down") return { state: "down", message: "Porta caída" };
+    if (item.lastvalue === "1") return { state: "up", message: "Porta ativa" };
+    if (item.lastvalue === "2") return { state: "down", message: "Porta caída" };
     return { state: "unknown", message: "Estado da porta inconclusivo" };
   }
   if (item.lastvalue === "1") return { state: "up", message: "Porta ativa" };

@@ -1,1 +1,2 @@
 - New ECI template (`dwdmECI.osc.*`): match by far-end site in the item name, state only via its value map, Rx from same-unit `rxPower`; ports moved. Why: the template change renumbered ports and its values are not the SNMP 1/2 pair.
+- New DCI Datacom template (`dwdmDMOS.osc.*`): accept its OSC state as an operational item, preferring the item's value map and falling back to 1 up / 2 down. Why: the template replaced the old `mgmtOsc`/`edfaInputPower` items and its numbers are not confirmed to follow the SNMP pair.

@@ -190,7 +190,7 @@ export const getZabbixStatus = createServerFn({ method: "GET" }).handler(async (
       const r = await import("./santaluzia-repair");
       const targets = links.filter((l) => r.isSantaLuziaPafLink(l, pops));
       if (targets.length) {
-        const items = (await z.queryZabbix("item.get", { output: ["itemid", "key_", "lastvalue", "lastclock", "status", "state"], itemids: r.SANTA_LUZIA_REPAIR_ITEMS, selectHosts: ["host"] })) as import("./link-status").InterfaceItem[];
+        const items = (await z.queryZabbix("item.get", { output: ["itemid", "key_", "lastvalue", "lastclock", "status", "state"], itemids: r.SANTA_LUZIA_REPAIR_ITEMS, selectHosts: ["host"], selectValueMap: "extend" })) as import("./link-status").InterfaceItem[];
         const repair = r.santaLuziaPafRepair(items);
         if (repair) for (const l of targets) repairByLink[String(l.id)] = repair;
       }

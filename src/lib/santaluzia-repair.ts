@@ -3,9 +3,9 @@ import { PADTEC_MONITOR_HOST, SANTA_LUZIA_PAF_ALARMS } from "./optical-status";
 import type { Link, Pop } from "./network.types";
 
 /** OSC of the DCI Datacom in Santa Luzia (towards Patos), validated against the live Zabbix item. */
-export const SANTA_LUZIA_OSC = { item: "176689", host: "dci-datacom-santaluzia", key: "mgmtOsc.operStatus.[504397826]" };
-/** Line reception of the same DCI: input power of the Rx amplifier facing Patos; -40 dBm or less means no light. */
-export const SANTA_LUZIA_LINE_RX = { item: "176723", host: "dci-datacom-santaluzia", key: "edfaInputPower.[487718914]" };
+export const SANTA_LUZIA_OSC = { item: "194280", host: "dci-datacom-santaluzia", key: "dwdmDMOS.osc.operStatus[1,1,2]" };
+/** Reception of the same DCI towards Patos: -40 dBm or less means no light. The old amplifier input item no longer exists in Zabbix. */
+export const SANTA_LUZIA_LINE_RX = { item: "194276", host: "dci-datacom-santaluzia", key: "dwdmDMOS.osc.rxPower[1,1,2]" };
 export const SANTA_LUZIA_REPAIR_ITEMS = [SANTA_LUZIA_OSC.item, SANTA_LUZIA_LINE_RX.item, ...SANTA_LUZIA_PAF_ALARMS.map((a) => a.item)];
 
 const site = (name: string) => {
