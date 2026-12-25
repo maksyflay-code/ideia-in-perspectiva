@@ -22,6 +22,13 @@ const data: OutagesResult = {
 };
 
 describe("Navegação pelos rompimentos", () => {
+  it("mostra Tely no cabo via Vivo sem a indicação antiga de Voanet", () => {
+    const outage = { ...data.recovered[0]!, recoveredAt: null };
+    const net = { ...network, links: [{ ...network.links[0]!, notes: "Via Vivo · Reparo Voanet" }] };
+    const view = render(<OutagesPanel data={{ active: [outage], recovered: [] }} network={net} repairByLink={{ "50": "Reparo Tely" }} onFocus={vi.fn()} />);
+    expect(view.getByText("Via Vivo · Reparo Tely")).toBeVisible();
+    expect(view.queryByText(/Voanet/)).toBeNull();
+  });
   it("limita aos cinco reparos mais recentes sem limitar rompimentos ativos", () => {
     const repairs = Array.from({ length: 8 }, (_, i) => ({ ...data.recovered[0]!, id: i + 1, recoveredAt: 1200 + i }));
     const view = render(<OutagesPanel data={{ active: [{ ...repairs[0]!, id: 20, recoveredAt: null }], recovered: repairs }} network={network} recoveredLimit={5} onFocus={vi.fn()} />);

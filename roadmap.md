@@ -1,4 +1,6 @@
 # Tarefas
+- [ ] Corrigir a indicação para Tely somente nos monitores via Vivo dos cartões Telxius–Feira e Vtal–Feira; validar cabos paralelos e apresentação.
+- [ ] Conferir a identificação do monitor via Vivo no cadastro real da VM após atualização; depende da coleta do usuário.
 - [x] Acrescentar aviso separado dos OSC1 confirmados de FSA ↔ Serrinha; 35 testes passaram e ausência/queda/retorno conferidos no navegador com dados simulados, sem alterar Line ou Rompimentos.
 - [ ] Conferir aviso OSC real após atualizar a VM; Zabbix disponível somente na rede do usuário.
 - [x] Comparar máximo de Rx válido nas 48 horas anteriores à falha com último Rx atual por item; preservar a normalização, validar testes e conferir o cartão com dados de exemplo no navegador.

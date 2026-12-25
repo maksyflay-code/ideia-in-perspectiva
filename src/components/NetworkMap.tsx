@@ -6,6 +6,7 @@ import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url";
 import type { Link, Network } from "@/lib/network.types";
 import type { ZabbixStatus } from "@/server/zabbix.server";
 import { linkVisualState } from "@/lib/link-status";
+import { linkRepairNote } from "@/lib/vivo-repair";
 import { displayPositions, equipmentType, isDwdmLink, mapLabel } from "@/lib/map-layout";
 
 maplibregl.setWorkerUrl(workerUrl);
@@ -35,7 +36,7 @@ function lineFeatures(path: number[], positions: Map<number, [number, number]>) 
 
 /** Saved note plus the responsible party decided by the alarms active right now. */
 function repairNote(l: Link, z?: ZabbixStatus) {
-  return [l.notes?.trim(), z?.repairByLink?.[String(l.id)]].filter(Boolean).join(" · ");
+  return linkRepairNote(l, z?.repairByLink?.[String(l.id)]);
 }
 function buildData(net: Network, channelId: number | null, z?: ZabbixStatus, m?: maplibregl.Map, dwdmSites: number[] = []) {
   const positions = displayPositions(net.pops, m, net.pops.every((p) => equipmentType(p.name) === "sw"));

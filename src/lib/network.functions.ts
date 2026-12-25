@@ -177,9 +177,10 @@ export const getZabbixStatus = createServerFn({ method: "GET" }).handler(async (
   const names = (d.prepare("SELECT name FROM pops").all() as { name: string }[]).map((p) => p.name);
   const z = await import("@/server/zabbix.server");
   const links = d.prepare("SELECT * FROM links ORDER BY id").all() as Link[];
-  const status = await z.getStatus(names, links);
+  const sites = d.prepare("SELECT id, name FROM pops").all() as { id: number; name: string }[];
+  const status = await z.getStatus(names, links, sites);
   const { parksStatus } = await import("./parks-status");
-  const repairByLink: Record<string, string> = {};
+  const repairByLink: Record<string, string> = { ...status.repairByLink };
   let oscWarnings: import("./osc-warning").OscWarning[] = [];
   if (status.enabled && !status.error) {
     const pops = d.prepare("SELECT id, name FROM pops").all() as { id: number; name: string }[];

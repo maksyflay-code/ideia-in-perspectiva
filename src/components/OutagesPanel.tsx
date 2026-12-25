@@ -3,6 +3,7 @@ import { zabbixRxHistoryUrl } from "@/lib/zabbix-history";
 import type { Network } from "@/lib/network.types";
 import { mapLabel } from "@/lib/map-layout";
 import { repairDelta, type Outage, type OutagesResult } from "@/lib/outages";
+import { linkRepairNote } from "@/lib/vivo-repair";
 
 const dateTime = new Intl.DateTimeFormat("pt-BR", {
   day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit",
@@ -31,7 +32,7 @@ export default function OutagesPanel({
     if (!link) return [];
     const from = network.pops.find((pop) => pop.id === link.from_pop);
     const to = network.pops.find((pop) => pop.id === link.to_pop);
-    const repairNote = [link.notes?.trim(), repairByLink?.[String(link.id)]?.trim()].filter(Boolean).join(" · ");
+    const repairNote = linkRepairNote(link, repairByLink?.[String(link.id)]);
     return from && to ? [{ outage, from, to, repairNote }] : [];
   });
   const active = entries(data?.active ?? []);

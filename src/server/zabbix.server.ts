@@ -1,5 +1,6 @@
 // Read-only Zabbix client. Credentials come from ZABBIX_URL / ZABBIX_USER / ZABBIX_PASSWORD.
-import type { Link } from "@/lib/network.types";
+import type { Link, Pop } from "@/lib/network.types";
+import { vivoRepair } from "@/lib/vivo-repair";
 import { interfaceStatus, interfaceGroupIds, interfaceGroupStatus, spvlStatus, type InterfaceItem, type LinkStatus } from "@/lib/link-status";
 import { opticalStatus, opticalLossKey } from "@/lib/optical-status";
 import { olpItemIds, olpStatus } from "@/lib/olp-status";
@@ -55,10 +56,10 @@ export async function queryZabbix(method: "host.get" | "item.get" | "history.get
   return call(c, method, params);
 }
 
-export async function getStatus(names: string[], links: Link[] = []): Promise<ZabbixStatus> {
+export async function getStatus(names: string[], links: Link[] = [], pops: Pick<Pop, "id" | "name">[] = []): Promise<ZabbixStatus> {
   const c = cfg();
   if (!c) return { enabled: false, byName: {} };
-  const key = JSON.stringify([[...names].sort(), links.map((l) => [l.id, l.zabbix_host, l.zabbix_item, l.monitor_kind, l.optical_down_value])]);
+  const key = JSON.stringify([[...names].sort(), links.map((l) => [l.id, l.from_pop, l.to_pop, l.zabbix_host, l.zabbix_item, l.monitor_kind, l.optical_down_value]), pops.map((p) => [p.id, p.name])]);
   if (cache && cache.key === key && Date.now() - cache.at < 30000) return cache.value;
   try {
     const hosts = (await call(c, "host.get", {
@@ -116,16 +117,19 @@ export async function getStatus(names: string[], links: Link[] = []): Promise<Za
       for (const n of names) byName[n]?.problems.sort((a, b) => b.severity - a.severity);
     }
     const byLink: Record<string, LinkStatus> = {};
+    const repairByLink: Record<string, string> = {};
     const monitored = links.filter((l) => l.zabbix_item.trim());
     if (monitored.length) {
       try {
         const items = (await call(c, "item.get", {
-          output: ["itemid", "key_", "lastvalue", "lastclock", "status", "state"],
+          output: ["itemid", "name", "key_", "lastvalue", "lastclock", "status", "state"],
           itemids: [...new Set(monitored.flatMap((l) => l.monitor_kind === "olp_power" ? olpItemIds(l.zabbix_item) ?? [] : l.monitor_kind === "interface_group" ? interfaceGroupIds(l.zabbix_item) ?? [] : l.monitor_kind === "padtec_spvl" ? l.zabbix_item.split(",").map((x) => x.trim()).filter(Boolean) : [l.zabbix_item.trim()]))],
           selectHosts: ["host"], selectValueMap: "extend",
-        })) as InterfaceItem[];
+        })) as (InterfaceItem & { name?: string })[];
         const byId = new Map(items.map((i) => [i.itemid, i]));
         for (const l of monitored) {
+          const repair = vivoRepair(l, pops, items);
+          if (repair) repairByLink[String(l.id)] = repair;
           if (l.monitor_kind === "olp_power") {
             const ids = olpItemIds(l.zabbix_item);
             byLink[String(l.id)] = ids ? olpStatus(ids.map((id) => byId.get(id)), l.zabbix_host.trim()) : { state: "unknown", message: "Itens da proteção óptica inválidos" };
@@ -151,7 +155,7 @@ export async function getStatus(names: string[], links: Link[] = []): Promise<Za
         for (const l of monitored) byLink[String(l.id)] = { state: "unknown", message: "Não foi possível consultar a porta no Zabbix" };
       }
     }
-    const value = { enabled: true, byName, byLink };
+    const value = { enabled: true, byName, byLink, repairByLink };
     cache = { at: Date.now(), key, value };
     return value;
   } catch (e) {
