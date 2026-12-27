@@ -1,6 +1,7 @@
 // Read-only Zabbix client. Credentials come from ZABBIX_URL / ZABBIX_USER / ZABBIX_PASSWORD.
 import type { Link, Pop } from "@/lib/network.types";
 import { vivoRepair } from "@/lib/vivo-repair";
+import { vilaNovaRepairs } from "@/lib/vilanova-repair";
 import { interfaceStatus, interfaceGroupIds, interfaceGroupStatus, spvlStatus, type InterfaceItem, type LinkStatus } from "@/lib/link-status";
 import { opticalStatus, opticalLossKey } from "@/lib/optical-status";
 import { olpItemIds, olpStatus } from "@/lib/olp-status";
@@ -155,6 +156,7 @@ export async function getStatus(names: string[], links: Link[] = [], pops: Pick<
         for (const l of monitored) byLink[String(l.id)] = { state: "unknown", message: "Não foi possível consultar a porta no Zabbix" };
       }
     }
+    Object.assign(repairByLink, vilaNovaRepairs(links, pops, byName, byLink));
     const value = { enabled: true, byName, byLink, repairByLink };
     cache = { at: Date.now(), key, value };
     return value;

@@ -22,6 +22,12 @@ const data: OutagesResult = {
 };
 
 describe("Navegação pelos rompimentos", () => {
+  it("mostra Virtex no incidente de isolamento sem duplicar o responsável anterior", () => {
+    const net = { ...network, links: [{ ...network.links[0]!, notes: "Line 2 · Reparo Tely" }] };
+    const view = render(<OutagesPanel data={{ active: [{ ...data.recovered[0]!, recoveredAt: null }], recovered: [] }} network={net} repairByLink={{ "50": "Reparo Virtex" }} onFocus={vi.fn()} />);
+    expect(view.getByText("Line 2 · Reparo Virtex")).toBeVisible();
+    expect(view.queryByText(/Reparo Tely/)).toBeNull();
+  });
   it("mostra Tely no cabo via Vivo sem a indicação antiga de Voanet", () => {
     const outage = { ...data.recovered[0]!, recoveredAt: null };
     const net = { ...network, links: [{ ...network.links[0]!, notes: "Via Vivo · Reparo Voanet" }] };

@@ -24,11 +24,14 @@ export function vivoRepair(link: Link, pops: Site[], items: NamedItem[]): string
   return matches ? "Reparo Tely" : undefined;
 }
 
-/** A confirmed Vivo correction replaces only Voanet, preserving all other observations. */
+/** Confirmed incident responsibility replaces the previous repair label, preserving other observations. */
 export function linkRepairNote(link: Pick<Link, "notes">, repair?: string): string {
   const saved = link.notes?.trim() ?? "";
   if (repair === "Reparo Tely" && /reparo\s+voanet/i.test(saved)) {
     return saved.replace(/reparo\s+voanet/gi, "Reparo Tely");
+  }
+  if (repair === "Reparo Virtex" && /reparo\s+(?:voanet|tely|brisanet|virtex|lear)/i.test(saved)) {
+    return saved.replace(/reparo\s+(?:voanet|tely|brisanet|virtex|lear)/gi, "Reparo Virtex");
   }
   return [...new Set([saved, repair?.trim() ?? ""].filter(Boolean))].join(" · ");
 }
