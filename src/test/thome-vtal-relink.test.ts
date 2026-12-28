@@ -21,6 +21,13 @@ describe("Religar Thomé × Vtal", () => {
     expect(row.state).toBe("current");
   });
 
+  it("diz quais pontos parecidos já existem no mapa quando falta uma ponta", () => {
+    const row = planThomeVtalRelink([{ id: 5, name: "Thomé" }, { id: 6, name: "dci-datacom-vtal" }], [link], items);
+    expect(row.state).toBe("blocked");
+    expect(row.reason).toContain("dci-datacom-thome: Thomé (pop 5)");
+    expect(row.reason).toContain("dci-datacom-vtal1: dci-datacom-vtal (pop 6)");
+  });
+
   it("não escolhe item ambíguo, destino errado ou outro tipo de monitoramento", () => {
     expect(planThomeVtalRelink(pops, [link], [items[0]!, items[1]!, item("194282", "dci-datacom-thome", "VTAL")]).state).toBe("blocked");
     expect(planThomeVtalRelink(pops, [link], [item("1", "dci-datacom-thome", "ELETRONET"), items[1]!]).state).toBe("blocked");

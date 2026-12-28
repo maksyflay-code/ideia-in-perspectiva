@@ -19,13 +19,33 @@ function oscFor(items: DciLiveItem[], host: string, destination: string) {
     && /\[1,1,2\]$/.test(item.key_) && name.test(item.name));
 }
 
+const normalize = (value: string) =>
+  value.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]/g, "");
+
+/** Site token of a technical host name, without its trailing port digit: "dci-datacom-vtal1" becomes "vtal". */
+const siteToken = (host: string) => normalize(host.split("-").pop() ?? host).replace(/\d+$/, "");
+
+/** POPs whose name looks like the technical host, so a blocked message can say what the map actually has. */
+function popCandidates(pops: RelinkPop[], host: string) {
+  const token = siteToken(host), key = normalize(host);
+  return pops
+    .filter((p) => normalize(p.name).includes(token) || normalize(p.name).includes(key))
+    .slice(0, 6)
+    .map((p) => `${p.name} (pop ${p.id})`);
+}
+
 /** Plans only the two OSC 1/1/2 endpoints confirmed by the owner's Zabbix screenshot. */
 export function planThomeVtalRelink(pops: RelinkPop[], links: RelinkLink[], items: DciLiveItem[]): ThomeVtalRelinkRow {
   const [aName, bName] = THOME_VTAL_HOSTS;
   const a = pops.filter((p) => p.name === aName), b = pops.filter((p) => p.name === bName);
   const base = { linkId: null, items: [], seen: [] as string[] };
-  if (a.length !== 1 || b.length !== 1 || !a[0] || !b[0])
-    return { ...base, state: "blocked", reason: "Cadastre exatamente dci-datacom-thome e dci-datacom-vtal1 no mapa" };
+  if (a.length !== 1 || b.length !== 1 || !a[0] || !b[0]) {
+    const missing = [aName, bName].filter((_, index) => (index === 0 ? a.length : b.length) !== 1);
+    const hint = missing
+      .map((host) => `${host}: ${popCandidates(pops, host).join("; ") || "nenhum ponto parecido"}`)
+      .join(" | ");
+    return { ...base, state: "blocked", reason: `Cadastre exatamente ${aName} e ${bName} no mapa. No mapa agora: ${hint}` };
+  }
   const matches = links.filter((l) => (l.from_pop === a[0]!.id && l.to_pop === b[0]!.id) || (l.from_pop === b[0]!.id && l.to_pop === a[0]!.id));
   const link = matches[0];
   if (matches.length !== 1 || !link)

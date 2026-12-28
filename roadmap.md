@@ -1,4 +1,6 @@
 - [x] Corrigir Thomé × Vtal: monitorar os OSC 1/1/2 das duas pontas, abrir rompimento com qualquer queda confirmada, manter leitura desconhecida sem encerrar evento e indicar Reparo Voanet; 352 testes passaram e ação Admin conferida no navegador com dados simulados.
+- [x] A mensagem "Não religado · Cadastre exatamente dci-datacom-thome e dci-datacom-vtal1" passou a listar os pontos parecidos que já existem no mapa; 354 testes passaram e o cartão do Admin foi conferido com dados simulados.
+- [ ] Descobrir na VM os nomes reais dos pontos Thomé e Vtal com scripts/diagnostico-thome-vtal.mjs e cadastrá-los exatamente como dci-datacom-thome e dci-datacom-vtal1; depende da saída do usuário.
 - [ ] Aplicar a religação de Thomé × Vtal na VM e conferir o rompimento real; depende dos itens atuais do Zabbix acessíveis somente na rede do usuário.
 # Tarefas
 - [x] Acrescentar Reparo Virtex quando Vila Nova isolar com os alarmes confirmados; 345 testes passaram, incluindo isolamento parcial e leituras vencidas, e cartões SW/DWDM conferidos no navegador com dados simulados, sem alterar rompimentos.
