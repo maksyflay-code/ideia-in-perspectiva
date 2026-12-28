@@ -136,6 +136,7 @@ export function applyDefaultLinkNotes(db: Db) {
     ["padtec-telxius", "padtec-candeias"],
     ["padtec-telxius", "padtec-fsa"],
     ["dci-datacom-telxius", "dci-datacom-fsa"],
+    ["dci-datacom-thome", "dci-datacom-vtal1"],
     ["sw-telxius1", "sw-fsa1"],
   ];
   const addVoanet = db.prepare(`

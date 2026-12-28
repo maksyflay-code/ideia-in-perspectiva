@@ -10,7 +10,8 @@ async function memoryDb(): Promise<Db> {
     CREATE TABLE links (id INTEGER PRIMARY KEY, from_pop INTEGER, to_pop INTEGER, notes TEXT NOT NULL DEFAULT '', zabbix_item TEXT, distance_km REAL);
     INSERT INTO pops VALUES (1,'padtec-telxius'),(2,'padtec-candeias'),
       (3,'dci-datacom-telxius'),(4,'dci-datacom-fsa'),(5,'dci-datacom-serrinha'),
-      (6,'sw-telxius1'),(7,'sw-fsa1'),(8,'padtec-fsa');
+      (6,'sw-telxius1'),(7,'sw-fsa1'),(8,'padtec-fsa'),
+      (9,'dci-datacom-thome'),(10,'dci-datacom-vtal1');
   `);
   return db;
 }
@@ -20,7 +21,8 @@ describe("Reparo Voanet", () => {
     const db = await memoryDb();
     db.exec(`INSERT INTO links VALUES
       (1,1,2,'','162221',42),(2,4,3,'Line 1','100',77),
-      (3,3,5,'','200',60),(4,7,6,'','300',77),(5,8,1,'','400',77);`);
+      (3,3,5,'','200',60),(4,7,6,'','300',77),(5,8,1,'','400',77),
+      (6,9,10,'','500',30);`);
     applyDefaultLinkNotes(db);
     expect(db.prepare("SELECT * FROM links ORDER BY id").all()).toEqual([
       { id: 1, from_pop: 1, to_pop: 2, notes: "Reparo Voanet", zabbix_item: "162221", distance_km: 42 },
@@ -28,6 +30,7 @@ describe("Reparo Voanet", () => {
       { id: 3, from_pop: 3, to_pop: 5, notes: "", zabbix_item: "200", distance_km: 60 },
       { id: 4, from_pop: 7, to_pop: 6, notes: "Reparo Voanet", zabbix_item: "300", distance_km: 77 },
       { id: 5, from_pop: 8, to_pop: 1, notes: "Reparo Voanet", zabbix_item: "400", distance_km: 77 },
+      { id: 6, from_pop: 9, to_pop: 10, notes: "Reparo Voanet", zabbix_item: "500", distance_km: 30 },
     ]);
   });
 

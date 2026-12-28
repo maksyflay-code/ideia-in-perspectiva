@@ -1,0 +1,29 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+afterEach(() => { vi.unstubAllGlobals(); vi.unstubAllEnvs(); vi.resetModules(); });
+
+describe("Rx dos OSC Datacom", () => {
+  it("compara cada lado com o Rx da mesma unidade OSC", async () => {
+    vi.stubEnv("ZABBIX_URL", "https://zabbix.test");
+    vi.stubEnv("ZABBIX_USER", "test-user");
+    vi.stubEnv("ZABBIX_PASSWORD", "test-password");
+    const status = (itemid: string, hostid: string, host: string) => ({ itemid, hostid, name: "OSC: osc-1/1/2 - Estado operacional", key_: "dwdmDMOS.osc.operStatus[1,1,2]", lastvalue: "2", lastclock: "2000", value_type: "0", hosts: [{ host }] });
+    const fetchMock = vi.fn(async (_url: unknown, init: RequestInit) => {
+      const { method, params } = JSON.parse(String(init.body));
+      let result: unknown = [];
+      if (method === "user.login") result = "test-token";
+      if (method === "item.get" && params.itemids) result = [status("194280", "1", "dci-datacom-thome"), status("194281", "2", "dci-datacom-vtal1")];
+      if (method === "item.get" && params.hostids) result = [
+        { itemid: "194276", hostid: "1", name: "OSC: osc-1/1/2 - Rx Power", key_: "dwdmDMOS.osc.rxPower[1,1,2]", lastvalue: "-20.1", lastclock: "2000", value_type: "0", hosts: [{ host: "dci-datacom-thome" }] },
+        { itemid: "194277", hostid: "2", name: "OSC: osc-1/1/2 - Rx Power", key_: "dwdmDMOS.osc.rxPower[1,1,2]", lastvalue: "-21.2", lastclock: "2000", value_type: "0", hosts: [{ host: "dci-datacom-vtal1" }] },
+      ];
+      return new Response(JSON.stringify({ result }));
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    const { getDwdmRx } = await import("@/server/zabbix.server");
+    const result = await getDwdmRx([{ id: 1, from_pop: 1, to_pop: 2, distance_km: 0, monitor_kind: "dci_osc_pair", zabbix_host: "dci-datacom-thome,dci-datacom-vtal1", zabbix_item: "194280,194281" }]);
+    expect(result["1"]?.map((sample) => [sample.rxItemId, sample.rx, sample.host])).toEqual([
+      ["194276", -20.1, "dci-datacom-thome"], ["194277", -21.2, "dci-datacom-vtal1"],
+    ]);
+  });
+});

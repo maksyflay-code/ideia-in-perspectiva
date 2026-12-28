@@ -1,6 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import type { Network, Pop, Link, Channel } from "./network.types";
+import { dciOscPairHosts, dciOscPairIds } from "./dci-osc";
 
 async function db() {
   const { getDb } = await import("@/server/db.server");
@@ -91,7 +92,7 @@ const linkSchema = z
     distance_km: z.number().min(0).max(100000),
     zabbix_host: z.string().max(200).default(""),
     zabbix_item: z.string().max(200).default(""),
-    monitor_kind: z.enum(["interface", "padtec_loss", "olp_power", "interface_group", "padtec_spvl"]).default("interface"),
+    monitor_kind: z.enum(["interface", "padtec_loss", "olp_power", "interface_group", "padtec_spvl", "dci_osc_pair"]).default("interface"),
     optical_down_value: z.enum(["", "0", "1"]).default(""),
     notes: z.string().trim().max(500).default(""),
   })
@@ -124,6 +125,14 @@ export const saveLink = createServerFn({ method: "POST" })
         throw new Error("Canal de supervisão exige o host Padtec e IDs numéricos separados por vírgula");
       const endpoints = [data.from_pop, data.to_pop].map((id) => d.prepare("SELECT name FROM pops WHERE id=?").get(id) as { name: string } | undefined);
       if (!endpoints.every((p) => p?.name.startsWith("padtec-"))) throw new Error("Canal de supervisão exige dois equipamentos Padtec");
+    }
+    if (data.monitor_kind === "dci_osc_pair") {
+      const hosts = dciOscPairHosts(data.zabbix_host), ids = dciOscPairIds(data.zabbix_item);
+      if (!hosts || !ids) throw new Error("OSC Datacom exige dois hosts e dois IDs numéricos, um por ponta");
+      const endpoints = [data.from_pop, data.to_pop].map((id) => d.prepare("SELECT name FROM pops WHERE id=?").get(id) as { name: string } | undefined);
+      const names = endpoints.map((p) => p?.name ?? "");
+      if (new Set(names).size !== 2 || !hosts.every((host) => names.includes(host)))
+        throw new Error("Os dois hosts do OSC devem ser exatamente os pontos desta ligação");
     }
     if (data.id)
       d.prepare(
@@ -402,4 +411,12 @@ export const relinkEci = createServerFn({ method: "POST" })
     await (await auth()).requireAdmin();
     const service = await import("@/server/eci-relink.server");
     return data.apply ? service.applyEciRelink(await db()) : service.previewEciRelink(await db());
+  });
+
+export const relinkThomeVtal = createServerFn({ method: "POST" })
+  .inputValidator(z.object({ apply: z.boolean() }))
+  .handler(async ({ data }) => {
+    await (await auth()).requireAdmin();
+    const service = await import("@/server/thome-vtal-relink.server");
+    return data.apply ? service.applyThomeVtalRelink(await db()) : service.previewThomeVtalRelink(await db());
   });

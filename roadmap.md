@@ -1,3 +1,5 @@
+- [x] Corrigir Thomé × Vtal: monitorar os OSC 1/1/2 das duas pontas, abrir rompimento com qualquer queda confirmada, manter leitura desconhecida sem encerrar evento e indicar Reparo Voanet; 352 testes passaram e ação Admin conferida no navegador com dados simulados.
+- [ ] Aplicar a religação de Thomé × Vtal na VM e conferir o rompimento real; depende dos itens atuais do Zabbix acessíveis somente na rede do usuário.
 # Tarefas
 - [x] Acrescentar Reparo Virtex quando Vila Nova isolar com os alarmes confirmados; 345 testes passaram, incluindo isolamento parcial e leituras vencidas, e cartões SW/DWDM conferidos no navegador com dados simulados, sem alterar rompimentos.
 - [ ] Conferir Virtex no cadastro real após atualizar a VM; Zabbix e ligações reais só estão disponíveis na rede do usuário.

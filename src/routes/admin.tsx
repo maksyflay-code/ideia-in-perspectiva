@@ -11,6 +11,7 @@ import Brand from "@/components/Brand";
 import AlarmTriage from "@/components/AlarmTriage";
 import SobralCorrection from "@/components/SobralCorrection";
 import EciRelink from "@/components/EciRelink";
+import ThomeVtalRelink from "@/components/ThomeVtalRelink";
 import { Button } from "@/components/ui/button";
 
 export const Route = createFileRoute("/admin")({
@@ -450,6 +451,7 @@ function LinksTab({ net, onChange }: { net: Network; onChange: () => void }) {
           </div>
           <SobralCorrection />
           <EciRelink />
+          <ThomeVtalRelink />
         </form>
       }
       list={
@@ -463,7 +465,7 @@ function LinksTab({ net, onChange }: { net: Network; onChange: () => void }) {
                   {l.notes?.trim() && <div className="font-sans text-xs text-muted-foreground">{l.notes.trim()}</div>}
                 </td>
                 <td className={td}>{l.distance_km}</td>
-                <td className={`${td} text-xs text-muted-foreground`}>{l.zabbix_host || "—"}{l.monitor_kind === "padtec_loss" && <div>Loss · ID {l.zabbix_item}</div>}{l.monitor_kind === "padtec_spvl" && <div>Supervisão (SPVL) · ID {l.zabbix_item}</div>}</td>
+                <td className={`${td} text-xs text-muted-foreground`}>{l.zabbix_host || "—"}{l.monitor_kind === "padtec_loss" && <div>Loss · ID {l.zabbix_item}</div>}{l.monitor_kind === "padtec_spvl" && <div>Supervisão (SPVL) · ID {l.zabbix_item}</div>}{l.monitor_kind === "dci_osc_pair" && <div>OSC das duas pontas · IDs {l.zabbix_item}</div>}</td>
                 <td className={`${td} space-x-3 text-right`}>
                   <button className="text-xs text-primary hover:underline" onClick={() => setEdit(l)}>Editar</button>
                   <Del kind="links" id={l.id} onChange={onChange} />

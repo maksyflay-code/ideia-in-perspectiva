@@ -4,6 +4,7 @@ import { vivoRepair } from "@/lib/vivo-repair";
 import { vilaNovaRepairs } from "@/lib/vilanova-repair";
 import { interfaceStatus, interfaceGroupIds, interfaceGroupStatus, spvlStatus, type InterfaceItem, type LinkStatus } from "@/lib/link-status";
 import { opticalStatus, opticalLossKey } from "@/lib/optical-status";
+import { dciOscPairHosts, dciOscPairIds, dciOscPairStatus, dmosRxKey } from "@/lib/dci-osc";
 import { olpItemIds, olpStatus } from "@/lib/olp-status";
 import { pingLost, type PingItem } from "@/lib/ping-status";
 import type { DiscoveryItem, DwdmKind } from "@/lib/dwdm-discovery";
@@ -124,13 +125,20 @@ export async function getStatus(names: string[], links: Link[] = [], pops: Pick<
       try {
         const items = (await call(c, "item.get", {
           output: ["itemid", "name", "key_", "lastvalue", "lastclock", "status", "state"],
-          itemids: [...new Set(monitored.flatMap((l) => l.monitor_kind === "olp_power" ? olpItemIds(l.zabbix_item) ?? [] : l.monitor_kind === "interface_group" ? interfaceGroupIds(l.zabbix_item) ?? [] : l.monitor_kind === "padtec_spvl" ? l.zabbix_item.split(",").map((x) => x.trim()).filter(Boolean) : [l.zabbix_item.trim()]))],
+          itemids: [...new Set(monitored.flatMap((l) => l.monitor_kind === "olp_power" ? olpItemIds(l.zabbix_item) ?? [] : l.monitor_kind === "interface_group" ? interfaceGroupIds(l.zabbix_item) ?? [] : l.monitor_kind === "dci_osc_pair" ? dciOscPairIds(l.zabbix_item) ?? [] : l.monitor_kind === "padtec_spvl" ? l.zabbix_item.split(",").map((x) => x.trim()).filter(Boolean) : [l.zabbix_item.trim()]))],
           selectHosts: ["host"], selectValueMap: "extend",
         })) as (InterfaceItem & { name?: string })[];
         const byId = new Map(items.map((i) => [i.itemid, i]));
         for (const l of monitored) {
           const repair = vivoRepair(l, pops, items);
           if (repair) repairByLink[String(l.id)] = repair;
+          if (l.monitor_kind === "dci_osc_pair") {
+            const ids = dciOscPairIds(l.zabbix_item), hosts = dciOscPairHosts(l.zabbix_host);
+            byLink[String(l.id)] = ids && hosts
+              ? dciOscPairStatus(ids.map((id) => byId.get(id)), hosts)
+              : { state: "unknown", message: "Cadastre dois hosts e dois itens OSC válidos, um por ponta" };
+            continue;
+          }
           if (l.monitor_kind === "olp_power") {
             const ids = olpItemIds(l.zabbix_item);
             byLink[String(l.id)] = ids ? olpStatus(ids.map((id) => byId.get(id)), l.zabbix_host.trim()) : { state: "unknown", message: "Itens da proteção óptica inválidos" };
@@ -373,8 +381,9 @@ export async function getDwdmRx(links: Link[]) {
   const samples: Record<string, Sample[]> = {};
   const c = cfg();
   const olp = (l: Link) => (l.monitor_kind === "olp_power" ? olpItemIds(l.zabbix_item) ?? [] : []);
+  const dci = (l: Link) => (l.monitor_kind === "dci_osc_pair" ? dciOscPairIds(l.zabbix_item) ?? [] : []);
   const port = (l: Link) => ((l.monitor_kind ?? "interface") === "interface" && /^\d+$/.test(l.zabbix_item.trim()) ? [l.zabbix_item.trim()] : []);
-  const ids = [...new Set(links.flatMap((l) => [...olp(l), ...port(l)]))];
+  const ids = [...new Set(links.flatMap((l) => [...olp(l), ...dci(l), ...port(l)]))];
   if (!c || !ids.length) return samples;
   const output = ["itemid", "hostid", "name", "key_", "lastvalue", "lastclock", "value_type"];
   const saved = (await call(c, "item.get", { output, itemids: ids, selectHosts: ["host"] })) as Item[];
@@ -382,6 +391,10 @@ export async function getDwdmRx(links: Link[]) {
   const eciHosts = [...new Set(saved.filter((i) => eciRxKey(i.key_)).map((i) => i.hostid))];
   const rx = eciHosts.length
     ? ((await call(c, "item.get", { output, hostids: eciHosts, search: { key_: ["apolloTrRxPower", "dwdmECI.osc.rxPower"] }, searchByAny: true, filter: { status: 0 } })) as Item[])
+    : [];
+  const dciHosts = [...new Set(saved.filter((i) => dmosRxKey(i.key_)).map((i) => i.hostid))];
+  const dciRx = dciHosts.length
+    ? ((await call(c, "item.get", { output, hostids: dciHosts, search: { key_: "dwdmDMOS.osc.rxPower" }, filter: { status: 0 } })) as Item[])
     : [];
   const sample = (i: Item, host: string, threshold: number): Sample | undefined => {
     const value = Number(i.lastvalue), clock = Number(i.lastclock), historyType = Number(i.value_type);
@@ -403,6 +416,14 @@ export async function getDwdmRx(links: Link[]) {
       const host = status?.hosts?.[0]?.host;
       if (!status || !key || !host) continue;
       const match = rx.filter((r) => r.hostid === status.hostid && r.key_ === key);
+      const s = match.length === 1 && match[0] ? sample(match[0], host, 0) : undefined;
+      if (s) found.push(s);
+    }
+    for (const id of dci(l)) {
+      const status = byId.get(id), key = status ? dmosRxKey(status.key_) : "";
+      const host = status?.hosts?.[0]?.host;
+      if (!status || !key || !host) continue;
+      const match = dciRx.filter((r) => r.hostid === status.hostid && r.key_ === key);
       const s = match.length === 1 && match[0] ? sample(match[0], host, 0) : undefined;
       if (s) found.push(s);
     }

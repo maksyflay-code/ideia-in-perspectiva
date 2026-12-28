@@ -8,7 +8,7 @@ import { RefreshCw } from "lucide-react";
 
 const input = "w-full rounded-md border bg-background px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-ring";
 type MonitorKind = NonNullable<Link["monitor_kind"]>;
-const MONITOR_KINDS = new Set<MonitorKind>(["interface", "interface_group", "olp_power", "padtec_loss", "padtec_spvl"]);
+const MONITOR_KINDS = new Set<MonitorKind>(["interface", "interface_group", "olp_power", "padtec_loss", "padtec_spvl", "dci_osc_pair"]);
 export function parseMonitorKind(value: unknown): MonitorKind {
   return typeof value === "string" && MONITOR_KINDS.has(value as MonitorKind) ? (value as MonitorKind) : "interface";
 }
@@ -42,6 +42,7 @@ export default function LinkMonitorFields({ link }: { link: Link | null }) {
       <option value="olp_power">Proteção óptica (OLP) · potência de entrada</option>
       <option value="padtec_loss">Padtec · perda de sinal óptico da Line</option>
       <option value="padtec_spvl">Padtec · canal de supervisão (SPVL)</option>
+      <option value="dci_osc_pair">Datacom · OSC das duas pontas</option>
     </select>
     <label className="block text-xs text-muted-foreground" htmlFor="link-host">Host Zabbix</label>
     <input key={kind} id="link-host" name="zh" className={input} readOnly={kind === "padtec_loss" || kind === "padtec_spvl"}
@@ -58,6 +59,11 @@ export default function LinkMonitorFields({ link }: { link: Link | null }) {
       <label className="block text-xs text-muted-foreground" htmlFor="link-olp-item">IDs da proteção óptica (OLP) · separados por vírgula</label>
       <input id="link-olp-item" name="zi" pattern="[0-9,\s]*" className={input} value={itemId}
         onChange={(e) => setItemId(e.target.value)} placeholder="Ex: 161759,161757" />
+    </> : kind === "dci_osc_pair" ? <>
+      <p className="text-xs text-muted-foreground">Informe os hosts na mesma ordem dos IDs: primeiro uma ponta, depois a outra. Qualquer OSC caído abre rompimento.</p>
+      <label className="block text-xs text-muted-foreground" htmlFor="link-dci-item">IDs dos itens operacionais OSC · um por ponta</label>
+      <input id="link-dci-item" name="zi" pattern="[0-9,\s]*" className={input} value={itemId}
+        onChange={(e) => setItemId(e.target.value)} placeholder="Ex: 194280,194281" />
     </> : kind === "padtec_spvl" ? <>
       <label className="block text-xs text-muted-foreground" htmlFor="link-spvl-item">IDs do alarme "SFP down alarm" · um por ponta, separados por vírgula</label>
       <input id="link-spvl-item" name="zi" className={input} value={itemId}

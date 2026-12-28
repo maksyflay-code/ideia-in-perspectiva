@@ -65,6 +65,7 @@ export function monitorLabel(link: Link) {
   if (link.monitor_kind === "padtec_loss") return "Alarme óptico da Line (Padtec)";
   if (link.monitor_kind === "padtec_spvl") return "Canal de supervisão Padtec (SPVL)";
   if (link.monitor_kind === "olp_power") return "Proteção óptica (OLP)";
+  if (link.monitor_kind === "dci_osc_pair") return "OSC Datacom das duas pontas";
   return "Porta monitorada no Zabbix";
 }
 

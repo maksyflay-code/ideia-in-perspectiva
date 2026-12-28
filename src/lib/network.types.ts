@@ -6,7 +6,7 @@ export type Link = {
   distance_km: number;
   zabbix_host: string;
   zabbix_item: string;
-  monitor_kind?: "interface" | "padtec_loss" | "olp_power" | "interface_group" | "padtec_spvl";
+  monitor_kind?: "interface" | "padtec_loss" | "olp_power" | "interface_group" | "padtec_spvl" | "dci_osc_pair";
   optical_down_value?: string;
   /** Free text shown in popups, e.g. who repairs this route. */
   notes?: string;
