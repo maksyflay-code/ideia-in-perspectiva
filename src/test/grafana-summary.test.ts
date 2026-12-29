@@ -25,6 +25,18 @@ describe("Resumo óptico Grafana", () => {
 vi.mock("@/server/zabbix.server", () => ({ queryZabbix: vi.fn() }));
 afterEach(() => vi.clearAllMocks());
 describe("Consulta do resumo", () => {
+  it("mantém apenas as duas SFP de São Sebastião sob o nome atual BASTIAO", async () => {
+    const { queryZabbix } = await import("@/server/zabbix.server");
+    const now = String(Math.floor(Date.now() / 1000));
+    vi.mocked(queryZabbix).mockImplementation(async (method) => method === "host.get" ? [{ hostid: "1", host: "Padtec - Servidor" }] : method === "history.get" ? [] : [
+      { ...item, itemid: "100", name: "POP: BASTIAO - SPVL-HB#1872 - Pin (SFP 1)", lastclock: now, lastvalue: "-20" },
+      { ...item, itemid: "101", name: "POP: BASTIAO - SPVL-HB#1872 - Pin (SFP 2)", lastclock: now, lastvalue: "-21" },
+    ]);
+    const { readGrafanaSummary } = await import("@/server/grafana-summary.server");
+    const rows = (await readGrafanaSummary()).rows.filter((r) => r.item.includes("SPVL-HB#1872"));
+    expect(rows.map((r) => [r.itemid, r.value])).toEqual([["100", -20], ["101", -21]]);
+  });
+
   it("busca a referência de cada porta e conserva a leitura atual se o histórico falhar", async () => {
     const { queryZabbix } = await import("@/server/zabbix.server");
     const row = grafanaCatalog[0]!;

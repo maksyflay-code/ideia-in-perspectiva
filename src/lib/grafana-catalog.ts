@@ -78,20 +78,6 @@ export const grafanaCatalog = [
     "title": "ALAGOINHAS · SPVL-HB#1868"
   },
   {
-    "id": "12",
-    "family": "Padtec",
-    "host": "Padtec - Servidor",
-    "item": "POP: SAO SEBASTIAO - SPVL-HB#1872 - Pin (SFP 1)",
-    "title": "Resumo do anel · potência de entrada"
-  },
-  {
-    "id": "13",
-    "family": "Padtec",
-    "host": "Padtec - Servidor",
-    "item": "POP: SAO SEBASTIAO - SPVL-HB#1872 - Pin (SFP 2)",
-    "title": "Resumo do anel · potência de entrada"
-  },
-  {
     "id": "14",
     "family": "Padtec",
     "host": "Padtec - Servidor",

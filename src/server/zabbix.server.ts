@@ -412,17 +412,20 @@ export async function getDwdmRx(links: Link[]) {
       if (s) found.push(s);
     }
     for (const id of port(l)) {
-      const status = byId.get(id), key = status ? eciRxKey(status.key_) : "";
+      const status = byId.get(id), eciKey = status ? eciRxKey(status.key_) : "", dciKey = status ? dmosRxKey(status.key_) : "";
+      const key = eciKey || dciKey;
       const host = status?.hosts?.[0]?.host;
-      if (!status || !key || !host) continue;
-      const match = rx.filter((r) => r.hostid === status.hostid && r.key_ === key);
+      if (!status || !key || !host || host !== l.zabbix_host.trim()) continue;
+      const match = (eciKey ? rx : dciRx).filter((r) => r.hostid === status.hostid && r.key_ === key);
       const s = match.length === 1 && match[0] ? sample(match[0], host, 0) : undefined;
       if (s) found.push(s);
     }
-    for (const id of dci(l)) {
+    const dciIds = dci(l), dciHosts = dciOscPairHosts(l.zabbix_host);
+    for (let n = 0; n < dciIds.length; n++) {
+      const id = dciIds[n] ?? "";
       const status = byId.get(id), key = status ? dmosRxKey(status.key_) : "";
       const host = status?.hosts?.[0]?.host;
-      if (!status || !key || !host) continue;
+      if (!status || !key || !host || host !== dciHosts?.[n]) continue;
       const match = dciRx.filter((r) => r.hostid === status.hostid && r.key_ === key);
       const s = match.length === 1 && match[0] ? sample(match[0], host, 0) : undefined;
       if (s) found.push(s);

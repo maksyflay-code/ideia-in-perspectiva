@@ -1,4 +1,6 @@
-- [ ] Exibir Rx das duas pontas de Cícero × Lagarto; consulta somente leitura preparada, falta coleta da VM para identificar a porta correta de Cícero sem usar outra SFP.
+- [x] Conferir nomes novos ECI/Padtec/DCI: 31 hosts/3.120 itens acessíveis; ajustar Rx de OSC único DCI, impedir associação ao host errado e remover duas referências antigas duplicadas de São Sebastião. Diagnóstico real executado, SQLite preservado em teste e 358 testes passaram.
+- [ ] Executar scripts/diagnostico-itens-dwdm.mjs na VM para comparar os itens atuais com os IDs cadastrados; depende do SQLite real da VM, não acessível daqui. Não substituir OSC por OTN nem religar automaticamente.
+- [ ] Exibir Rx das duas pontas de Cícero × Lagarto; itens, descrições e etiquetas consultados no Zabbix, falta confirmação física da SFP de Cícero.
 - [x] Preparar consulta de Rx Cícero × Lagarto; sintaxe validada e execução com dados simulados listou as duas pontas sem modificar o reparo.
 - [ ] Cadastrar e posicionar Thomé × Vtal na VM: coordenadas dos dois locais confirmadas; depende do cadastro na VM, sem modificar Vtal2.
 - [x] Corrigir Thomé × Vtal: monitorar os OSC 1/1/2 das duas pontas, abrir rompimento com qualquer queda confirmada, manter leitura desconhecida sem encerrar evento e indicar Reparo Voanet; 352 testes passaram e ação Admin conferida no navegador com dados simulados.
