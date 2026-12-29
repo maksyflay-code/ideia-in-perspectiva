@@ -1,3 +1,6 @@
+- [ ] Exibir Rx das duas pontas de Cícero × Lagarto; consulta somente leitura preparada, falta coleta da VM para identificar a porta correta de Cícero sem usar outra SFP.
+- [x] Preparar consulta de Rx Cícero × Lagarto; sintaxe validada e execução com dados simulados listou as duas pontas sem modificar o reparo.
+- [ ] Posicionar os pontos de Thomé × Vtal: coordenadas de Vtal e Telxius recebidas; usuário confirmou Thomé em outro local, aguarda coordenadas de Thomé, sem modificar Vtal2.
 - [x] Corrigir Thomé × Vtal: monitorar os OSC 1/1/2 das duas pontas, abrir rompimento com qualquer queda confirmada, manter leitura desconhecida sem encerrar evento e indicar Reparo Voanet; 352 testes passaram e ação Admin conferida no navegador com dados simulados.
 - [x] A mensagem "Não religado · Cadastre exatamente dci-datacom-thome e dci-datacom-vtal1" passou a listar os pontos parecidos que já existem no mapa; 354 testes passaram e o cartão do Admin foi conferido com dados simulados.
 - [ ] Descobrir na VM os nomes reais dos pontos Thomé e Vtal com scripts/diagnostico-thome-vtal.mjs e cadastrá-los exatamente como dci-datacom-thome e dci-datacom-vtal1; depende da saída do usuário.
