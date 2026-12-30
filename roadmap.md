@@ -1,3 +1,5 @@
+- [ ] Criar botão Admin para cadastrar Jacobina × Irecê Line 1 com validação atual, sem duplicar ou sobrescrever cabos.
+- [ ] Criar revisão dos demais DCI somente OLP: Lines 1 e 2 separadas, destino e cabo confirmados antes de salvar, incluindo cadastros com itens antigos ausentes.
 - [x] Conferir OLP Jacobina × Irecê: diagnóstico confirma zero ligações cadastradas, falha 2 nos estados 194622/193265 da Line 1, Rx −40 e Line 2 normal. Acrescentar reconhecimento de SignalStatus e Rx da mesma Line sem usar margem ou OTN.
 - [x] Validar OLP novo: 378 testes passaram, incluindo cadastros por estado e por potência, Rx da mesma Line e ciclo down/unknown/up. Cartão Jacobina × Irecê e campo Admin conferidos no navegador com dados simulados; histórico encerrado preservado.
 - [ ] Cadastrar Jacobina × Irecê na VM pelo Admin com estado 194622 (Line 1) e conferir em Rompimentos após atualização; depende do cadastro local. Não inventar coordenadas ou responsável, nem unir as duas Lines num cabo.

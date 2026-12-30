@@ -420,3 +420,17 @@ export const relinkThomeVtal = createServerFn({ method: "POST" })
     const service = await import("@/server/thome-vtal-relink.server");
     return data.apply ? service.applyThomeVtalRelink(await db()) : service.previewThomeVtalRelink(await db());
   });
+
+export const manageDciOlp = createServerFn({ method: "POST" })
+  .inputValidator(z.discriminatedUnion("action", [
+    z.object({ action: z.literal("review") }),
+    z.object({ action: z.literal("jacobina") }),
+    z.object({ action: z.literal("save"), host: z.string().regex(/^dci-datacom-[a-z0-9-]+$/i), itemId: z.string().regex(/^\d+$/), toPop: z.number().int().positive(), linkId: z.number().int().positive().optional(), confirmed: z.literal(true) }),
+  ]))
+  .handler(async ({ data }) => {
+    await (await auth()).requireAdmin();
+    const service = await import("@/server/dci-olp.server");
+    const d = await db();
+    if (data.action === "review") return { review: await service.reviewDciOlp(d), saved: null };
+    return { review: null, saved: data.action === "jacobina" ? await service.registerJacobinaIrece(d) : await service.saveDciOlp(d, { host: data.host, itemId: data.itemId, toPop: data.toPop, ...(data.linkId === undefined ? {} : { linkId: data.linkId }) }) };
+  });

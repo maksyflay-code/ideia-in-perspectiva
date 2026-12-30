@@ -12,6 +12,7 @@ import AlarmTriage from "@/components/AlarmTriage";
 import SobralCorrection from "@/components/SobralCorrection";
 import EciRelink from "@/components/EciRelink";
 import ThomeVtalRelink from "@/components/ThomeVtalRelink";
+import DciOlpAdmin from "@/components/DciOlpAdmin";
 import { Button } from "@/components/ui/button";
 
 export const Route = createFileRoute("/admin")({
@@ -452,6 +453,7 @@ function LinksTab({ net, onChange }: { net: Network; onChange: () => void }) {
           <SobralCorrection />
           <EciRelink />
           <ThomeVtalRelink />
+          <DciOlpAdmin network={net} />
         </form>
       }
       list={
