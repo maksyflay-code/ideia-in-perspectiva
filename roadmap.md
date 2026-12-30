@@ -1,3 +1,5 @@
+- [ ] Conferir OLP Jacobina × Irecê na VM: imagem mostra falha na Line 1, mas a coleta anterior não contém essa ligação e os OLP cadastrados têm IDs ausentes. Login disponível recusado; aguarda diagnóstico com cadastro, itens e expressões atuais. Não inventar IDs ou tratar margem como rompimento.
+- [x] Ampliar diagnóstico de trecho para listar itens e regras OLP/OSC das pontas mesmo sem ligação ou com alarme já recuperado; somente leitura, sem alteração dos monitores.
 - [x] Conferir nomes novos ECI/Padtec/DCI: 31 hosts/3.120 itens acessíveis; ajustar Rx de OSC único DCI, impedir associação ao host errado e remover duas referências antigas duplicadas de São Sebastião. Diagnóstico real executado, SQLite preservado em teste e 358 testes passaram.
 - [ ] Executar scripts/diagnostico-itens-dwdm.mjs na VM para comparar os itens atuais com os IDs cadastrados; depende do SQLite real da VM, não acessível daqui. Não substituir OSC por OTN nem religar automaticamente.
 - [ ] Exibir Rx das duas pontas de Cícero × Lagarto; itens, descrições e etiquetas consultados no Zabbix, falta confirmação física da SFP de Cícero.
