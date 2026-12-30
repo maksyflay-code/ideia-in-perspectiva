@@ -1,4 +1,4 @@
-import { interfaceStatus, type InterfaceItem, type LinkStatus } from "./link-status";
+import { DMOS_OSC_STATE_KEY, interfaceStatus, type InterfaceItem, type LinkStatus } from "./link-status";
 
 /** Two confirmed Datacom OSC operational items, one per endpoint, in the same order as their hosts. */
 export function dciOscPairIds(value: string): [string, string] | null {
@@ -15,7 +15,7 @@ export function dciOscPairHosts(value: string): [string, string] | null {
 /** Any confirmed OSC down fails the span; an unavailable side never proves recovery. */
 export function dciOscPairStatus(items: (InterfaceItem | undefined)[], hosts: string[], now = Date.now()): LinkStatus {
   if (items.length !== 2 || hosts.length !== 2) return { state: "unknown", message: "Cadastre os dois OSC confirmados, um por ponta" };
-  const states = items.map((item, index) => interfaceStatus(item, hosts[index] ?? "", now));
+  const states = items.map((item, index) => interfaceStatus(item && DMOS_OSC_STATE_KEY.test(item.key_) ? item : undefined, hosts[index] ?? "", now));
   const down = states.find((state) => state.state === "down");
   if (down) return { state: "down", message: "OSC caído em uma das pontas confirmadas" };
   if (states.some((state) => state.state !== "up")) return { state: "unknown", message: "Uma das pontas do OSC está sem leitura válida" };

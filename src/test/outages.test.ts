@@ -4,6 +4,7 @@ import type { Link } from "@/lib/network.types";
 import type { LinkStatus } from "@/lib/link-status";
 import type { RepairOpticalSample } from "@/lib/outages";
 import { queryZabbix } from "@/server/zabbix.server";
+import { interfaceStatus, type InterfaceItem } from "@/lib/link-status";
 import { fillBeforeSignals, readOutages, syncEventTimes, syncOutages, readCurrentRepairSignals } from "@/server/outages.server";
 
 vi.mock("@/server/zabbix.server", () => ({ queryZabbix: vi.fn() }));
@@ -65,6 +66,20 @@ async function database() {
 describe("Rompimentos e validação do reparo", () => {
   beforeEach(() => {
     vi.mocked(queryZabbix).mockReset();
+  });
+  it("abre apenas o cabo OLP da Line 1, mantém unknown aberto e só encerra com sinal normal", async () => {
+    const db = await database();
+    const lines = [50, 51].map((id) => ({ ...link, id, zabbix_host: "dci-datacom-jacobina", zabbix_item: id === 50 ? "194622" : "194626" }));
+    const state = (line: number, value: string, clock = "1000") => interfaceStatus({ itemid: line === 1 ? "194622" : "194626", key_: `dwdmDMOS.olp.line${line}SignalStatus[1,5,1]`, lastvalue: value, lastclock: clock, status: "0", state: "0", hosts: [{ host: "dci-datacom-jacobina" }] } as InterfaceItem, "dci-datacom-jacobina", 1000_000);
+    try {
+      syncOutages(db as Db, lines, { "50": state(1, "2"), "51": state(2, "1") }, {}, 1000);
+      expect(readOutages(db as Db).active.map((o) => o.linkId)).toEqual([50]);
+      syncOutages(db as Db, lines, { "50": state(1, "-1"), "51": state(2, "1") }, {}, 1020);
+      expect(readOutages(db as Db).active).toHaveLength(1);
+      syncOutages(db as Db, lines, { "50": state(1, "1"), "51": state(2, "1") }, {}, 1040);
+      expect(readOutages(db as Db).active).toHaveLength(0);
+      expect(readOutages(db as Db).recovered[0]).toMatchObject({ linkId: 50, recoveredAt: 1040 });
+    } finally { db.close(); }
   });
 
   it("Capim Grosso × Mairi abre uma vez, ignora unknown e guarda o sinal depois do reparo", async () => {

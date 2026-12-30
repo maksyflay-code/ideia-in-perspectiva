@@ -6,6 +6,11 @@ export function olpSignalRxKey(key: string): string {
   const match = /^(dwdmDMOS\.olp\.line[12])SignalStatus(\[\d+,\d+,\d+\])$/i.exec(key);
   return match ? `${match[1]}InputPower${match[2]}` : "";
 }
+/** Reverse mapping for existing power-based registrations on the new DMOS template. */
+export function olpInputSignalKey(key: string): string {
+  const match = /^(dwdmDMOS\.olp\.line[12])InputPower(\[\d+,\d+,\d+\])$/i.exec(key);
+  return match ? `${match[1]}SignalStatus${match[2]}` : "";
+}
 /** zabbix_item holds input,threshold pairs: four ids for both routes, or two ids for one route drawn as its own line. */
 export function olpItemIds(value: string) {
   const ids = value.split(",").map((s) => s.trim());

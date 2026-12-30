@@ -3,6 +3,25 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 afterEach(() => { vi.unstubAllGlobals(); vi.unstubAllEnvs(); vi.resetModules(); });
 
 describe("Rx dos OSC Datacom", () => {
+  it("lê o Rx da Line 1 OLP de Jacobina sem pegar Line 2, outra placa ou outro host", async () => {
+    vi.stubEnv("ZABBIX_URL", "https://zabbix.test");
+    vi.stubEnv("ZABBIX_USER", "test-user");
+    vi.stubEnv("ZABBIX_PASSWORD", "test-password");
+    const host = "dci-datacom-jacobina";
+    vi.stubGlobal("fetch", vi.fn(async (_url: unknown, init: RequestInit) => {
+      const { method, params } = JSON.parse(String(init.body));
+      const result = method === "user.login" ? "test-token" : params.itemids ? [{ itemid: "194622", hostid: "1", hosts: [{ host }], key_: "dwdmDMOS.olp.line1SignalStatus[1,5,1]" }] : [
+        { itemid: "194620", hostid: "1", name: "IRECE-CH31 - Potência de entrada da LINE 1", key_: "dwdmDMOS.olp.line1InputPower[1,5,1]", lastvalue: "-40", lastclock: "2000", value_type: "0" },
+        { itemid: "194624", hostid: "1", key_: "dwdmDMOS.olp.line2InputPower[1,5,1]", lastvalue: "-1.78", lastclock: "2000", value_type: "0" },
+        { itemid: "194619", hostid: "1", key_: "dwdmDMOS.olp.line1InputPower[1,4,1]", lastvalue: "-3.05", lastclock: "2000", value_type: "0" },
+        { itemid: "193264", hostid: "2", key_: "dwdmDMOS.olp.line1InputPower[1,5,1]", lastvalue: "-10", lastclock: "2000", value_type: "0" },
+      ];
+      return new Response(JSON.stringify({ result }));
+    }));
+    const { getDwdmRx } = await import("@/server/zabbix.server");
+    const result = await getDwdmRx([{ id: 1, from_pop: 1, to_pop: 2, distance_km: 0, monitor_kind: "interface", zabbix_host: host, zabbix_item: "194622" }]);
+    expect(result["1"]?.map((s) => [s.rxItemId, s.rx, s.host])).toEqual([["194620", -40, host]]);
+  });
   it("lê o Rx do OSC único salvo, sem usar referência, Tx ou porta vizinha", async () => {
     vi.stubEnv("ZABBIX_URL", "https://zabbix.test");
     vi.stubEnv("ZABBIX_USER", "test-user");

@@ -5,7 +5,7 @@ import { vilaNovaRepairs } from "@/lib/vilanova-repair";
 import { interfaceStatus, interfaceGroupIds, interfaceGroupStatus, spvlStatus, type InterfaceItem, type LinkStatus } from "@/lib/link-status";
 import { opticalStatus, opticalLossKey } from "@/lib/optical-status";
 import { dciOscPairHosts, dciOscPairIds, dciOscPairStatus, dmosRxKey } from "@/lib/dci-osc";
-import { olpItemIds, olpStatus, olpSignalRxKey } from "@/lib/olp-status";
+import { olpItemIds, olpStatus, olpSignalRxKey, olpInputSignalKey } from "@/lib/olp-status";
 import { pingLost, type PingItem } from "@/lib/ping-status";
 import type { DiscoveryItem, DwdmKind } from "@/lib/dwdm-discovery";
 export type PopStatus = {
@@ -129,6 +129,13 @@ export async function getStatus(names: string[], links: Link[] = [], pops: Pick<
           selectHosts: ["host"], selectValueMap: "extend",
         })) as (InterfaceItem & { name?: string })[];
         const byId = new Map(items.map((i) => [i.itemid, i]));
+        const olpStateKeys = [...new Set(items.map((i) => olpInputSignalKey(i.key_)).filter(Boolean))];
+        let olpStates: InterfaceItem[] = [];
+        if (olpStateKeys.length) {
+          try {
+            olpStates = await call(c, "item.get", { output: ["itemid", "key_", "lastvalue", "lastclock", "status", "state"], filter: { key_: olpStateKeys }, selectHosts: ["host"], selectValueMap: "extend" }) as InterfaceItem[];
+          } catch { /* New OLP without signal state stays unknown; never infer failure from margin. */ }
+        }
         for (const l of monitored) {
           const repair = vivoRepair(l, pops, items);
           if (repair) repairByLink[String(l.id)] = repair;
@@ -141,7 +148,17 @@ export async function getStatus(names: string[], links: Link[] = [], pops: Pick<
           }
           if (l.monitor_kind === "olp_power") {
             const ids = olpItemIds(l.zabbix_item);
-            byLink[String(l.id)] = ids ? olpStatus(ids.map((id) => byId.get(id)), l.zabbix_host.trim()) : { state: "unknown", message: "Itens da proteção óptica inválidos" };
+            const inputs = ids?.filter((_, index) => index % 2 === 0).map((id) => byId.get(id));
+            if (inputs?.some((i) => i && olpInputSignalKey(i.key_))) {
+              const states = inputs.map((i) => {
+                const key = i?.hosts.some((h) => h.host === l.zabbix_host.trim()) ? olpInputSignalKey(i.key_) : "";
+                const matches = olpStates.filter((s) => key && s.key_ === key && s.hosts.some((h) => h.host === l.zabbix_host.trim()));
+                return interfaceStatus(matches.length === 1 ? matches[0] : undefined, l.zabbix_host.trim());
+              });
+              byLink[String(l.id)] = states.find((s) => s.state === "down") ?? states.find((s) => s.state !== "up") ?? { state: "up", message: "Lines OLP cadastradas com sinal" };
+            } else {
+              byLink[String(l.id)] = ids ? olpStatus(ids.map((id) => byId.get(id)), l.zabbix_host.trim()) : { state: "unknown", message: "Itens da proteção óptica inválidos" };
+            }
             continue;
           }
           if (l.monitor_kind === "interface_group") {
