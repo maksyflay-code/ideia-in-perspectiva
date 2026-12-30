@@ -28,4 +28,12 @@ describe("Resumo Grafana com leituras", () => {
     fireEvent.click(screen.getByRole("button", { name: /^ECI$/ }));
     expect(nav).toHaveBeenCalled();
   });
+
+  it("abre o histórico logo abaixo do cartão clicado, não no fim da página", () => {
+    const Page = (Route as unknown as { options: { component: () => React.ReactNode } }).options.component;
+    const { container } = render(<Page />);
+    const nodes = Array.from(container.querySelectorAll("article, section[aria-label='Histórico da porta']"));
+    expect(nodes).toHaveLength(3);
+    expect(nodes[1]?.getAttribute("aria-label")).toBe("Histórico da porta");
+  });
 });
