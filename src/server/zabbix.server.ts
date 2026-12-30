@@ -5,7 +5,7 @@ import { vilaNovaRepairs } from "@/lib/vilanova-repair";
 import { interfaceStatus, interfaceGroupIds, interfaceGroupStatus, spvlStatus, type InterfaceItem, type LinkStatus } from "@/lib/link-status";
 import { opticalStatus, opticalLossKey } from "@/lib/optical-status";
 import { dciOscPairHosts, dciOscPairIds, dciOscPairStatus, dmosRxKey } from "@/lib/dci-osc";
-import { olpItemIds, olpStatus } from "@/lib/olp-status";
+import { olpItemIds, olpStatus, olpSignalRxKey } from "@/lib/olp-status";
 import { pingLost, type PingItem } from "@/lib/ping-status";
 import type { DiscoveryItem, DwdmKind } from "@/lib/dwdm-discovery";
 export type PopStatus = {
@@ -392,9 +392,9 @@ export async function getDwdmRx(links: Link[]) {
   const rx = eciHosts.length
     ? ((await call(c, "item.get", { output, hostids: eciHosts, search: { key_: ["apolloTrRxPower", "dwdmECI.osc.rxPower"] }, searchByAny: true, filter: { status: 0 } })) as Item[])
     : [];
-  const dciHosts = [...new Set(saved.filter((i) => dmosRxKey(i.key_)).map((i) => i.hostid))];
+  const dciHosts = [...new Set(saved.filter((i) => dmosRxKey(i.key_) || olpSignalRxKey(i.key_)).map((i) => i.hostid))];
   const dciRx = dciHosts.length
-    ? ((await call(c, "item.get", { output, hostids: dciHosts, search: { key_: "dwdmDMOS.osc.rxPower" }, filter: { status: 0 } })) as Item[])
+    ? ((await call(c, "item.get", { output, hostids: dciHosts, search: { key_: ["dwdmDMOS.osc.rxPower", "dwdmDMOS.olp.line1InputPower", "dwdmDMOS.olp.line2InputPower"] }, searchByAny: true, filter: { status: 0 } })) as Item[])
     : [];
   const sample = (i: Item, host: string, threshold: number): Sample | undefined => {
     const value = Number(i.lastvalue), clock = Number(i.lastclock), historyType = Number(i.value_type);
@@ -407,12 +407,12 @@ export async function getDwdmRx(links: Link[]) {
     for (let n = 0; n < pairs.length; n += 2) {
       const input = byId.get(pairs[n] ?? ""), limit = Number(byId.get(pairs[n + 1] ?? "")?.lastvalue);
       const host = input?.hosts?.[0]?.host;
-      if (!input || !host || host !== l.zabbix_host || !/inputPowerLine[12]/.test(input.key_)) continue;
+      if (!input || !host || host !== l.zabbix_host || !/inputPowerLine[12]|^dwdmDMOS\.olp\.line[12]InputPower\[\d+,\d+,\d+\]$/i.test(input.key_)) continue;
       const s = sample(input, host, Number.isFinite(limit) ? limit : 0);
       if (s) found.push(s);
     }
     for (const id of port(l)) {
-      const status = byId.get(id), eciKey = status ? eciRxKey(status.key_) : "", dciKey = status ? dmosRxKey(status.key_) : "";
+      const status = byId.get(id), eciKey = status ? eciRxKey(status.key_) : "", dciKey = status ? dmosRxKey(status.key_) || olpSignalRxKey(status.key_) : "";
       const key = eciKey || dciKey;
       const host = status?.hosts?.[0]?.host;
       if (!status || !key || !host || host !== l.zabbix_host.trim()) continue;

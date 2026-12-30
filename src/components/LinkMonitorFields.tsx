@@ -37,7 +37,7 @@ export default function LinkMonitorFields({ link }: { link: Link | null }) {
       setKind(next);
       setItemId(""); setDownValue(""); setConfirmed(false);
     }}>
-      <option value="interface">Porta de switch / ECI · ifOperStatus</option>
+      <option value="interface">Estado da porta / Line · switch, ECI ou DCI OLP</option>
       <option value="interface_group">Grupo de portas · ifOperStatus (IDs separados por vírgula)</option>
       <option value="olp_power">Proteção óptica (OLP) · potência de entrada</option>
       <option value="padtec_loss">Padtec · perda de sinal óptico da Line</option>
@@ -48,9 +48,10 @@ export default function LinkMonitorFields({ link }: { link: Link | null }) {
     <input key={kind} id="link-host" name="zh" className={input} readOnly={kind === "padtec_loss" || kind === "padtec_spvl"}
       defaultValue={kind === "padtec_loss" || kind === "padtec_spvl" ? PADTEC_MONITOR_HOST : link?.zabbix_host ?? ""} placeholder="Ex: sw-serrinha" />
     {kind === "interface" ? <>
-      <label className="block text-xs text-muted-foreground" htmlFor="link-item">Item ID · estado operacional (ifOperStatus)</label>
+      <label className="block text-xs text-muted-foreground" htmlFor="link-item">Item ID · estado da porta ou sinal da Line OLP</label>
       <input id="link-item" name="zi" inputMode="numeric" pattern="[0-9]*" className={input} value={itemId}
         onChange={(e) => setItemId(e.target.value)} placeholder="ID do item da porta deste enlace" />
+      <p className="text-xs text-muted-foreground">No OLP Datacom, use o item “Estado do sinal” da Line deste cabo. Margem, potência e “Linha ativa” não são itens de estado; cadastre cada cabo separadamente.</p>
     </> : kind === "interface_group" ? <>
       <label className="block text-xs text-muted-foreground" htmlFor="link-group-item">IDs das portas · separados por vírgula (ifOperStatus)</label>
       <input id="link-group-item" name="zi" pattern="[0-9,\s]*" className={input} value={itemId}

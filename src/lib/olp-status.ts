@@ -1,6 +1,11 @@
 import type { InterfaceItem, LinkStatus } from "./link-status";
 
 export const OLP_KIND = "olp_power" as const;
+/** Input power from the very same OLP slot and Line as the saved signal-state item. */
+export function olpSignalRxKey(key: string): string {
+  const match = /^(dwdmDMOS\.olp\.line[12])SignalStatus(\[\d+,\d+,\d+\])$/i.exec(key);
+  return match ? `${match[1]}InputPower${match[2]}` : "";
+}
 /** zabbix_item holds input,threshold pairs: four ids for both routes, or two ids for one route drawn as its own line. */
 export function olpItemIds(value: string) {
   const ids = value.split(",").map((s) => s.trim());

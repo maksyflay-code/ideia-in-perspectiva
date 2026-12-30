@@ -12,6 +12,8 @@ export type ValueMap = { mappings?: { value: string; newvalue: string }[] } | un
 export const ECI_OSC_STATE_KEY = /^dwdmECI\.osc\.operStatus\[/i;
 /** Newer DCI Datacom template (dwdmDMOS): value map first, then the usual 1 up / 2 down. */
 export const DMOS_OSC_STATE_KEY = /^dwdmDMOS\.osc\.\w*oper\w*\[/i;
+/** OLP signal state, not switching threshold, safety margin or active-line selection. */
+export const DMOS_OLP_STATE_KEY = /^dwdmDMOS\.olp\.line[12]SignalStatus\[\d+,\d+,\d+\]$/i;
 const DOWN_TEXT = /\b(down|inativ[oa]|ca[ií]d[oa]|falha|desligad[oa]|offline|inoperante|n[aã]o operacional)\b/i;
 const UP_TEXT = /\b(up|ativ[oa]|normal|ok|operacional|ligad[oa]|online)\b/i;
 /** What the Zabbix value map says a value means; null when it says nothing conclusive. */
@@ -22,7 +24,7 @@ export function mappedPortState(valuemap: ValueMap | undefined, value: string): 
 }
 
 /** Keys accepted as a port's operational state (1 up, 2 down), including the OSC state of the newer ECI template. */
-export const OPER_STATUS_KEY = /net\.if\.status\[|ifOperStatus|mgmtOsc\.operStatus|^dwdmECI\.osc\.\w*oper\w*\[|^dwdmDMOS\.osc\.\w*oper\w*\[/i;
+export const OPER_STATUS_KEY = /net\.if\.status\[|ifOperStatus|mgmtOsc\.operStatus|^dwdmECI\.osc\.\w*oper\w*\[|^dwdmDMOS\.osc\.\w*oper\w*\[|^dwdmDMOS\.olp\.line[12]SignalStatus\[\d+,\d+,\d+\]$/i;
 
 /** Only operational-interface status can establish a link failure; host alarms cannot. */
 export function interfaceStatus(item: InterfaceItem | undefined, host: string, now = Date.now()): LinkStatus {
@@ -30,6 +32,15 @@ export function interfaceStatus(item: InterfaceItem | undefined, host: string, n
     return { state: "unknown", message: "Item não encontrado neste host" };
   if (!OPER_STATUS_KEY.test(item.key_))
     return { state: "unknown", message: "Selecione um item de estado operacional da porta (ifOperStatus)" };
+  if (DMOS_OLP_STATE_KEY.test(item.key_)) {
+    const clock = Number(item.lastclock);
+    if (item.status !== "0" || item.state !== "0" || !Number.isFinite(clock) || clock <= 0 || clock > now / 1000 || now / 1000 - clock > 300)
+      return { state: "unknown", message: "Line OLP sem leitura válida nos últimos 5 minutos" };
+    const mapped = mappedPortState(item.valuemap, item.lastvalue);
+    const state = mapped ?? (item.lastvalue === "1" ? "up" : item.lastvalue === "2" ? "down" : "unknown");
+    const line = /\.line([12])SignalStatus/i.exec(item.key_)?.[1] ?? "";
+    return { state, message: state === "down" ? `Falha de sinal na Line ${line} do OLP` : state === "up" ? `Line ${line} do OLP com sinal` : `Estado da Line ${line} do OLP inconclusivo` };
+  }
   if (item.status !== "0" || item.state !== "0" || Number(item.lastclock) <= 0 || now / 1000 - Number(item.lastclock) > 300)
     return { state: "unknown", message: "Porta sem leitura válida nos últimos 5 minutos" };
   if (ECI_OSC_STATE_KEY.test(item.key_)) {
