@@ -2,10 +2,11 @@ import type { Db } from "./db.server";
 import { discoverDwdm, planDwdmImport, type DwdmChoice, type DwdmKind, type DiscoveryPop } from "@/lib/dwdm-discovery";
 import { listDwdmItems } from "./zabbix.server";
 import { planEciRing } from "@/lib/eci-ring";
-import { planPadtecRings, PADTEC_SEGMENT_MONITORING, PADTEC_LOSS_DOWN_VALUE } from "@/lib/padtec-rings";
+import { planPadtecRings, PADTEC_SEGMENT_MONITORING, PADTEC_LOSS_DOWN_VALUE, CANDEIAS_JACUIPE_ALARM } from "@/lib/padtec-rings";
 import { listOpticalItems } from "./zabbix.server";
-import { PADTEC_MONITOR_HOST, SANTA_LUZIA_PAF_ALARMS } from "@/lib/optical-status";
+import { opticalStatus, PADTEC_MONITOR_HOST, SANTA_LUZIA_PAF_ALARMS } from "@/lib/optical-status";
 import { IRECE_OSC_SEGMENT, planEciMonitoring, type EciMonitoringLink } from "@/lib/eci-monitoring";
+import type { Link, Pop } from "@/lib/network.types";
 
 export async function connectIrece(d: Db) {
   const items = await listDwdmItems("eci");
@@ -98,6 +99,48 @@ export async function connectSantaLuziaPaf(d: Db) {
     d.exec("COMMIT");
     return { added, applied, preserved };
   } catch (e) { d.exec("ROLLBACK"); throw e; }
+}
+
+/** Religa somente Candeias × Jacuipe pela Line 2 confirmada; OSC isolado não abre rompimento. */
+export async function connectCandeiasJacuipe(d: Db) {
+  const alarm = CANDEIAS_JACUIPE_ALARM;
+  const live = await listOpticalItems();
+  const matches = live.filter((i) => i.itemid === alarm.item && i.key_ === alarm.key && /^POP:\s*CANDEIAS\s+-\s+TMD400G-SD#775\s+-\s+Alarm Loss \(Line 2\)$/i.test(i.name));
+  const item = matches[0];
+  if (matches.length !== 1 || !item) throw new Error("Candeias × Jacuipe: alarme Loss da Line 2 do TMD400G-SD#775 não encontrado de forma única; nenhuma alteração aplicada");
+  const probe: Link = { id: 0, from_pop: 0, to_pop: 0, distance_km: 0, zabbix_host: PADTEC_MONITOR_HOST, zabbix_item: alarm.item, monitor_kind: "padtec_loss", optical_down_value: "1" };
+  const status = opticalStatus(item, probe);
+  if (status.state === "unknown") throw new Error(`Candeias × Jacuipe: ${status.message}; nenhuma alteração aplicada`);
+
+  d.exec("BEGIN IMMEDIATE");
+  try {
+    const pops = d.prepare("SELECT id,name FROM pops").all() as Pick<Pop, "id" | "name">[];
+    const froms = pops.filter((p) => p.name === "padtec-candeias"), tos = pops.filter((p) => p.name === "padtec-jacuipe");
+    const from = froms[0], to = tos[0];
+    if (froms.length !== 1 || tos.length !== 1 || !from || !to) throw new Error("Candeias × Jacuipe: cadastre exatamente padtec-candeias e padtec-jacuipe; nenhuma alteração aplicada");
+    const links = d.prepare("SELECT * FROM links WHERE (from_pop=? AND to_pop=?) OR (from_pop=? AND to_pop=?)").all(from.id, to.id, to.id, from.id) as Link[];
+    if (links.length > 1) throw new Error("Candeias × Jacuipe: há mais de um cabo entre as pontas; escolha o cabo correto manualmente");
+    const existing = links[0];
+    if (existing && existing.zabbix_item.trim() && existing.zabbix_item.trim() !== alarm.item)
+      throw new Error(`Candeias × Jacuipe: a ligação ${existing.id} já tem outro monitoramento (${existing.zabbix_item}); nenhuma alteração aplicada`);
+    if (existing && existing.zabbix_host === PADTEC_MONITOR_HOST && existing.zabbix_item === alarm.item && existing.monitor_kind === "padtec_loss" && existing.optical_down_value === "1") {
+      d.exec("COMMIT");
+      return { added: 0, applied: 0, unchanged: 1 };
+    }
+    if (existing) {
+      d.prepare("UPDATE links SET zabbix_host=?,zabbix_item=?,monitor_kind='padtec_loss',optical_down_value='1' WHERE id=?")
+        .run(PADTEC_MONITOR_HOST, alarm.item, existing.id);
+      d.exec("COMMIT");
+      return { added: 0, applied: 1, unchanged: 0 };
+    }
+    d.prepare("INSERT INTO links(from_pop,to_pop,distance_km,zabbix_host,zabbix_item,monitor_kind,optical_down_value) VALUES(?,?,0,?,?,'padtec_loss','1')")
+      .run(from.id, to.id, PADTEC_MONITOR_HOST, alarm.item);
+    d.exec("COMMIT");
+    return { added: 1, applied: 1, unchanged: 0 };
+  } catch (error) {
+    d.exec("ROLLBACK");
+    throw error;
+  }
 }
 
 export function importEciRing(d: Db) {

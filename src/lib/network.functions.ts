@@ -325,6 +325,12 @@ export const connectConfirmedSantaLuziaPaf = createServerFn({ method: "POST" }).
   return service.connectSantaLuziaPaf(await db());
 });
 
+export const connectConfirmedCandeiasJacuipe = createServerFn({ method: "POST" }).handler(async () => {
+  await (await auth()).requireAdmin();
+  const service = await import("@/server/dwdm.server");
+  return service.connectCandeiasJacuipe(await db());
+});
+
 export const applyConfirmedEciMonitoring = createServerFn({ method: "POST" }).handler(async () => {
   await (await auth()).requireAdmin();
   const service = await import("@/server/dwdm.server");

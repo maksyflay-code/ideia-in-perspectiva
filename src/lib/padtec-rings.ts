@@ -32,6 +32,8 @@ export const PADTEC_RING_SEGMENTS: [string, string][] = [
   ["juazeiro", "picos"], ["picos", "caninde"], ["caninde", "sobral"], ["sobral", "fortaleza"],
 ];
 
+export const CANDEIAS_JACUIPE_ALARM = { a: "candeias", b: "jacuipe", item: "162236", key: "cardPart2762_alarmLossLine2.[775]" };
+
 /** Loss-of-signal alarms (Padtec - Servidor) for segments; 0 = no alarm while the line carries signal. */
 export const PADTEC_SEGMENT_MONITORING: { a: string; b: string; item: string; key: string }[] = [
   { a: "juazeiro", b: "picos", item: "141616", key: "cardPart2702_alarmLossLine1.[1320]" },
@@ -46,6 +48,7 @@ export const PADTEC_SEGMENT_MONITORING: { a: string; b: string; item: string; ke
   { a: "moradanova", b: "fortaleza", item: "162227", key: "cardPart2762_alarmLossLine1.[776]" },
   { a: "moradanova", b: "mossoro", item: "162242", key: "cardPart2762_alarmLossLine2.[776]" },
   { a: "telxius", b: "candeias", item: "162221", key: "cardPart2762_alarmLossLine1.[775]" },
+  CANDEIAS_JACUIPE_ALARM,
   { a: "serrinha", b: "tucano", item: "167509", key: "cardPart2545_alarmLossLine1.[668]" },
   { a: "fsa", b: "serrinha", item: "168917", key: "cardPart2545_alarmLossLine1.[193]" },
   { a: "euclides", b: "cicero", item: "164627", key: "cardPart2762_alarmLossLine1.[774]" },

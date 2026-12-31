@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render } from "@testing-library/react";
+import { fireEvent, render, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Network } from "@/lib/network.types";
 
@@ -32,6 +32,6 @@ describe("Botões DCI OLP", () => {
     fireEvent.click(view.getByRole("checkbox"));
     expect(save).toBeEnabled();
     fireEvent.click(save);
-    expect(run).toHaveBeenLastCalledWith({ data: { action: "save", host, itemId: "194626", toPop: 2, confirmed: true } });
+    await waitFor(() => expect(run).toHaveBeenLastCalledWith({ data: { action: "save", host, itemId: "194626", toPop: 2, confirmed: true } }));
   });
 });

@@ -19,12 +19,13 @@ describe("Padtec rings", () => {
   it("connects Juazeiro–Picos–Canindé–Sobral–Fortaleza with loss alarms", () => {
     const r = planPadtecRings(pops, []);
     const id = (n: string) => pops.find((p) => p.name === `padtec-${n}`)!.id;
-    expect(r.monitoring).toHaveLength(14);
+    expect(r.monitoring).toHaveLength(15);
     expect(r.monitoring).toEqual(expect.arrayContaining([
       { from: id("juazeiro"), to: id("picos"), item: "141616" },
       { from: id("picos"), to: id("caninde"), item: "141611" },
       { from: id("caninde"), to: id("sobral"), item: "141615" },
       { from: id("sobral"), to: id("globenet"), item: "141621" },
+      { from: id("candeias"), to: id("jacuipe"), item: "162236" },
       { from: id("juazeiro"), to: id("vila-nova"), item: "162237" },
     ]));
   });

@@ -10,6 +10,7 @@ import DwdmImport from "@/components/DwdmImport";
 import Brand from "@/components/Brand";
 import AlarmTriage from "@/components/AlarmTriage";
 import SobralCorrection from "@/components/SobralCorrection";
+import CandeiasJacuipeCorrection from "@/components/CandeiasJacuipeCorrection";
 import EciRelink from "@/components/EciRelink";
 import ThomeVtalRelink from "@/components/ThomeVtalRelink";
 import DciOlpAdmin from "@/components/DciOlpAdmin";
@@ -451,6 +452,7 @@ function LinksTab({ net, onChange }: { net: Network; onChange: () => void }) {
             {edit && <button type="button" className={ghost} onClick={() => setEdit(null)}>Cancelar</button>}
           </div>
           <SobralCorrection />
+          <CandeiasJacuipeCorrection />
           <EciRelink />
           <ThomeVtalRelink />
           <DciOlpAdmin network={net} />
