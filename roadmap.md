@@ -1,4 +1,4 @@
-- [ ] Facilitar o cadastro de POPs ausentes na revisão DCI OLP com botão no próprio cartão e retorno à seleção do cabo, sem inventar coordenadas.
+- [x] Facilitar o cadastro de POPs ausentes na revisão DCI OLP com botão no próprio cartão, coordenadas informadas pelo administrador e retorno à seleção do cabo; testes do cadastro e revisão passaram. Conferência com dados reais depende da VM.
 - [x] Religar Candeias × Jacuipe pela LINE 2 do TMD400G-SD#775 de Candeias; usuário confirmou que já ligou os pontos.
 - [ ] Criar botão Admin para cadastrar Jacobina × Irecê Line 1 com validação atual, sem duplicar ou sobrescrever cabos.
 - [ ] Criar revisão dos demais DCI somente OLP: Lines 1 e 2 separadas, destino e cabo confirmados antes de salvar, incluindo cadastros com itens antigos ausentes.

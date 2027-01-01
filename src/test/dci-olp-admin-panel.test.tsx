@@ -41,6 +41,14 @@ describe("Botões DCI OLP", () => {
     expect(await view.findByText("Ligação 10 · Cabo cadastrado")).toBeVisible();
     expect(run).toHaveBeenCalledWith({ data: { action: "jacobina" } });
   });
+  it("não oferece criar outro POP quando o nome já existe duplicado", async () => {
+    run.mockResolvedValue({ saved: null, review: { missing: [], rows: [{ host, itemId: "194626", name: "OLP IRECE-CH31", line: "2", slot: "1/5/1", status: { state: "up", message: "Line 2 com sinal" }, rxItemId: "194624", rx: -1.78, registered: [], sourceExists: false }] } });
+    const duplicate: Network = { ...net, pops: [...net.pops, { ...net.pops[0]!, id: 3 }] };
+    const view = render(<QueryClientProvider client={new QueryClient()}><DciOlpAdmin network={duplicate} /></QueryClientProvider>);
+    fireEvent.click(view.getByRole("button", { name: "Conferir demais DCI OLP" }));
+    expect(await view.findByText("Existem POPs com este nome repetido. Corrija o cadastro na aba POPs antes de continuar.")).toBeVisible();
+    expect(view.queryByRole("button", { name: `Cadastrar POP ${host}` })).not.toBeInTheDocument();
+  });
   it("revisar não salva; destino, cabo e confirmação são obrigatórios", async () => {
     run.mockResolvedValue({ saved: null, review: { missing: [], rows: [{ host, itemId: "194626", name: "OLP IRECE-CH31", line: "2", slot: "1/5/1", status: { state: "up", message: "Line 2 com sinal" }, rxItemId: "194624", rx: -1.78, registered: [], sourceExists: true }] } });
     const view = viewPanel();
