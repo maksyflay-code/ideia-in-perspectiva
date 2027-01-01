@@ -1,4 +1,5 @@
-- [ ] Religar Candeias × Jacuipe pela LINE 2 do TMD400G-SD#775 de Candeias, com validação atual do alarme Loss antes de alterar a ligação 171.
+- [ ] Facilitar o cadastro de POPs ausentes na revisão DCI OLP com botão no próprio cartão e retorno à seleção do cabo, sem inventar coordenadas.
+- [x] Religar Candeias × Jacuipe pela LINE 2 do TMD400G-SD#775 de Candeias; usuário confirmou que já ligou os pontos.
 - [ ] Criar botão Admin para cadastrar Jacobina × Irecê Line 1 com validação atual, sem duplicar ou sobrescrever cabos.
 - [ ] Criar revisão dos demais DCI somente OLP: Lines 1 e 2 separadas, destino e cabo confirmados antes de salvar, incluindo cadastros com itens antigos ausentes.
 - [x] Conferir OLP Jacobina × Irecê: diagnóstico confirma zero ligações cadastradas, falha 2 nos estados 194622/193265 da Line 1, Rx −40 e Line 2 normal. Acrescentar reconhecimento de SignalStatus e Rx da mesma Line sem usar margem ou OTN.
